@@ -14,6 +14,9 @@ Trabalhe como motorista de aplicativo no modo história do GTA VI 1.0.2.1. O mod
 - **Carros e motos:** quatro categorias (Econômico, Conforto, Luxo e Moto), com tarifas que mudam conforme a categoria.
 - **Passageiros diferentes:** uns estão atrasados, outros querem viagem suave, e o VIP exige conforto. O jeito de dirigir decide a sua nota e a gorjeta.
 - **Preço dinâmico:** chuva, temporal, noite, horário de pico e ida ao aeroporto aumentam o valor.
+- **Passageiros com memória:** quem já andou com você volta, comenta a última viagem e pode virar cliente fiel.
+- **Viagens longas:** de vez em quando alguém quer ir para outra cidade e paga 4x a tarifa.
+- **Jason e Lucia separados:** cada um tem o próprio veículo, ganhos, nota e avaliações.
 - **Lugares de verdade:** cerca de dois terços das corridas comuns terminam em um estabelecimento do mapa.
 - **Modo Babydriver:** leve assaltantes mascarados para longe de uma loja ou de um banco, despiste a polícia e chegue ao esconderijo.
 - **Quatro idiomas:** português, inglês, espanhol e francês, conforme o idioma do jogo.
@@ -102,19 +105,39 @@ Na moto vai um passageiro só, inclusive nos assaltos. Se ele cair, pare por per
 | Perfil | O que quer | Efeito |
 |---|---|---|
 | Atrasado | chegar no prazo, que é menor | gorjeta de 45% no prazo e nenhuma fora dele; atraso pesa o dobro |
+| Viagem longa | ir para outra cidade | paga 4x a tarifa normal; prazo folgado; aparece de vez em quando, e nunca com a distância em "Curtas" |
 | Tranquilo | viagem suave | reclama acima de 90 km/h; batida pesa mais; prazo folgado |
 | VIP | conforto | paga 60% a mais; reclama acima de 119 km/h; batida pesa o dobro |
 
 Na fuga o prazo para. Se ela passar de 5 minutos, ou se a corrida acabar antes, o mod retira as estrelas que criou.
+
+### Passageiros que lembram de você
+
+O mod guarda as últimas 20 pessoas que andaram com você, menos os assaltantes. Até uma em cada quatro corridas é com alguém conhecido, e a última viagem muda a próxima:
+
+| Última viagem | Quando a pessoa volta |
+|---|---|
+| boa (nota 4.5 ou mais) | a gorjeta aumenta |
+| teve batida | bater pesa 50% mais na nota |
+| teve atraso | o prazo é 15% menor |
+| teve polícia | a polícia pesa 50% mais na nota |
+
+Com 3 viagens boas a pessoa vira **cliente fiel**: paga 10% mais e chama com mais frequência. Depois de duas viagens ruins, ela não chama mais. Quem recebe 1 ou 2 estrelas suas também não volta. A lista fica no app, em **Avaliações → Clientes fiéis**. O rosto pode mudar de uma viagem para outra.
+
+## Jason e Lucia
+
+Cada personagem tem o próprio perfil no app: veículo registrado, corridas, ganhos, nota, avaliações, nível, clientes fiéis e preferências. O perfil muda sozinho quando você troca de personagem, e o app fica offline na troca. Uma corrida em andamento conta para quem começou.
+
+As listas de avaliações, ganhos e clientes rolam com as setas; segurar a seta desce mais rápido. Ficam guardadas as últimas 50 avaliações e as últimas 50 corridas de cada um.
 
 ## Idioma
 
 O app segue o idioma do jogo: português, inglês, espanhol ou francês. Outros idiomas usam inglês. A troca vale na próxima vez que o jogo abrir.
 Para fixar um, mude `Idioma.AJUSTE` em `rydeme_idioma.luau`; as traduções também ficam lá. Se o jogo cair ao informar o idioma, o mod não pergunta de novo: apague `idioma_jogo` do armazenamento para tentar outra vez.
 
-## Conversa no embarque
+## Conversa no embarque e na despedida
 
-Ao entrar, o passageiro (ou o assaltante) cumprimenta e o Jason ou a Lucia responde, com as vozes gravadas do jogo. O jogo sorteia as frases.
+Ao entrar, o passageiro (ou o assaltante) cumprimenta e o Jason ou a Lucia responde, com as vozes gravadas do jogo. Ao descer, ele agradece ou dá tchau; com nota abaixo de 3, reclama. O jogo sorteia as frases, e as vozes são em inglês.
 
 ## Notificações
 
@@ -194,6 +217,7 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 - Listar as pessoas por perto pode dar uma travada de uns 50 ms. Acontece uma vez na corrida comum e algumas vezes em uma fuga longa.
 - O suporte a moto é novo. Cair da moto e subir de novo ainda não foi confirmado no jogo.
 - Algumas partes usam funções do jogo que poucos mods testaram. Se o jogo cair na primeira vez que uma delas rodar, o mod a desliga na próxima vez.
+- As viagens longas, os passageiros com memória, a despedida e as corridas com a Lucia passaram no simulador, mas ainda não foram confirmados no jogo.
 
 ## Licença e créditos
 

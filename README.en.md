@@ -15,6 +15,9 @@ Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second a
 - **Riders with different needs:** some are late, some want a smooth trip, VIPs expect comfort. Your driving sets your rating and tip.
 - **Dynamic pricing:** rain, storms, night, rush hour and airport trips raise the fare.
 - **Real places:** about two thirds of regular trips end at an actual business on the map.
+- **Riders who remember you:** people come back, comment on their last trip and can become loyal customers.
+- **Long trips:** now and then someone wants to go to another city and pays 4x the fare.
+- **Separate Jason and Lucia:** each has their own vehicle, earnings, rating and reviews.
 - **Babydriver mode:** drive masked robbers away from a store or a bank, lose the police, then reach the hideout.
 - **Four languages:** English, Portuguese, Spanish and French, following the game's language.
 
@@ -80,8 +83,30 @@ If you try it on another port, please open an issue with your `vise.log`. Remove
 3. Honk to accept an offer, stop at the marker and wait for your rider to get in.
 4. Drive to the destination. Robberies pay more, but you must lose the police before going to the hideout.
 
+## Riders who remember you
+
+The mod keeps the last 20 people who rode with you, except robbers. Up to one in four rides is with someone you know, and the last trip changes the next one:
+
+| Last trip | When they come back |
+|---|---|
+| good (4.5 or higher) | bigger tip |
+| you crashed | crashes cost 50% more rating |
+| you were late | 15% less time |
+| police got involved | police costs 50% more rating |
+
+After 3 good trips the person becomes a **loyal customer**: they pay 10% more and call more often. After two bad trips they stop calling. The list is in the app, under **Reviews → Regulars**. Their face may change between trips.
+
+## Jason and Lucia
+
+Each character has their own profile in the app: registered vehicle, rides, earnings, rating, reviews, level, loyal customers and preferences. The profile changes by itself when you switch characters, and the app goes offline. A ride already in progress counts for whoever started it.
+
+The reviews, earnings and customers lists scroll with the arrows; hold one to move faster. The last 50 reviews and the last 50 rides of each character are kept.
+
+Riders greet the driver when they get in and say goodbye when they get out, using the game's own voices.
+
 ## Known limits
 
+- Long trips, returning riders, goodbyes and rides with Lucia passed in the simulator but have not been confirmed in game yet.
 - Listing nearby people can cause a hitch of about 50 ms. It happens once on a regular trip and a few times during a long getaway.
 - Motorcycle support is new. Falling off and getting back on has not been confirmed in game yet.
 - Some features use game functions that few mods have tried. If the game crashes while one of them is first used, the mod turns that feature off on the next start.
