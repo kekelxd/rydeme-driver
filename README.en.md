@@ -106,7 +106,7 @@ Riders greet the driver when they get in and say goodbye when they get out, usin
 
 ## Known limits
 
-- Confirmed in game: spoken goodbyes, separate profiles, the app on Jason's and Lucia's phones, scrolling lists, riders being remembered and long trip offers. Still being tested: finishing a long trip, a known rider coming back and a ride with Lucia.
+- Confirmed in game: spoken goodbyes, separate profiles, the app on Jason's and Lucia's phones, scrolling lists, returning riders, long trips and rides with Lucia.
 - Listing nearby people can cause a hitch of about 50 ms. It happens once on a regular trip and a few times during a long getaway.
 - Motorcycle support is new. Falling off and getting back on has not been confirmed in game yet.
 - Some features use game functions that few mods have tried. If the game crashes while one of them is first used, the mod turns that feature off on the next start.
