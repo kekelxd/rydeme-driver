@@ -3140,6 +3140,10 @@ local function atualizar_textos(dt)
         return
     end
     moto_s = 0.5
+    local quem = Voz.protagonista()
+    if quem ~= nil then
+        Idioma.ela = quem == "lucia"
+    end
     local carro = if corrida_ativa() and dados_corrida ~= nil then dados_corrida.carro else carro_dirigido()
     if carro ~= nil and existe(carro) then
         Idioma.moto = eh_moto(carro)

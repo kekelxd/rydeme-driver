@@ -363,6 +363,38 @@ local MOTO = {
 }
 Idioma.moto = false
 
+-- Com a Lucia, quem fala da motorista concorda com ela. So os idiomas que mudam.
+local ELA = {
+    ["Você está offline"] = { es = "Estás desconectada" },
+    ["Você morreu"] = { fr = "Vous êtes morte" },
+    ["Opa, meu motorista preferido!"] = {
+        pt = "Opa, minha motorista preferida!", es = "¡Ey, mi conductora favorita!", fr = "Ma conductrice préférée !",
+    },
+    ["Motorista muito gentil."] = { es = "Conductora muy amable.", fr = "Conductrice très sympa." },
+    ["Mandou bem demais, parça!"] = { en = "Nailed it, girl!", fr = "T'as trop bien géré !" },
+    ["Brabo no volante, sem caô."] = {
+        pt = "Braba no volante, sem caô.", es = "Una crack al volante, en serio.", fr = "Une boss au volant, sans mentir.",
+    },
+    ["Bate mais que baterista."] = { fr = "Elle tape plus qu'un batteur." },
+    ["Dirige rápido demais."] = { fr = "Elle roule beaucoup trop vite." },
+    ["Chamou os cana no meu rolê!"] = { fr = "Elle a ramené les flics !" },
+    ["Tá maluco? Que barbeiro!"] = {
+        pt = "Tá maluca? Que barbeira!", es = "¿Estás loca? ¡Qué peligro!", fr = "T'es folle ? Un vrai danger !",
+    },
+    ["Voou baixo, salvou meu trampo!"] = { fr = "Elle a volé, mon job est sauvé !" },
+    ["Calma, piloto! Quase infartei."] = { pt = "Calma, pilota! Quase infartei." },
+    ["Chique demais, meu bem."] = { fr = "Quelle classe, ma chère." },
+    ["Que fuga! Você é um piloto."] = {
+        pt = "Que fuga! Você é uma pilota.", es = "¡Qué fuga! Eres una piloto.", fr = "Quelle fuite ! Une vraie pilote.",
+    },
+    ["Melhor motorista de fuga!"] = { es = "¡La mejor para las fugas!", fr = "La meilleure pour les fuites !" },
+    ["Esse é cria, despistou geral!"] = {
+        pt = "Essa é cria, despistou geral!", es = "¡Una crack, los perdió a todos!", fr = "Elle a semé tout le monde !",
+    },
+    ["Quase rodamos, vacilão!"] = { pt = "Quase rodamos, vacilona!", en = "Nearly got busted, girl!" },
+}
+Idioma.ela = false
+
 function Idioma.t(texto, ...)
     if Idioma.moto then
         texto = MOTO[texto] or texto
@@ -370,6 +402,9 @@ function Idioma.t(texto, ...)
     local coluna = COLUNA[Idioma.codigo]
     local linha = FRASES[texto]
     local saida = if coluna ~= nil and linha ~= nil then linha[coluna] else texto
+    if Idioma.ela and ELA[texto] ~= nil then
+        saida = ELA[texto][Idioma.codigo] or saida
+    end
     return if select("#", ...) > 0 then string.format(saida, ...) else saida
 end
 
