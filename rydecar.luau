@@ -22,6 +22,7 @@ local Lugares = require("rydeme_lugares")
 local Perto = require("rydeme_perto")
 local Viatura = require("rydeme_viatura")
 local Memoria = require("rydeme_memoria")
+local Perfil = require("rydeme_perfil")
 
 -- ============================================================================
 -- Ajustes: pode mudar e salvar com o jogo aberto
@@ -195,27 +196,11 @@ local elenco = NpcDirector.Director.new({ default_cleanup_mode = "delete", prune
 
 local online = false
 local proxima_oferta = 0 -- segundos ate a proxima oferta
-local modelo_registrado = vise.storage.get("modelo")
-local corridas = tonumber(vise.storage.get("corridas")) or 0
-local ganhos = tonumber(vise.storage.get("ganhos")) or 0
-local soma_notas = tonumber(vise.storage.get("soma_notas")) or 0
-
--- Ultimas avaliacoes recebidas, da mais nova para a mais velha: "nome|nota|comentario".
-local avaliacoes = {}
-for linha in string.gmatch(tostring(vise.storage.get("avaliacoes") or ""), "[^\n]+") do
-    local nome, nota, comentario = string.match(linha, "^(.-)|([%d%.]+)|(.*)$")
-    if nome ~= nil and #avaliacoes < 4 then
-        table.insert(avaliacoes, { nome = nome, nota = tonumber(nota) or 5, comentario = comentario })
-    end
-end
--- Ultimas corridas, da mais nova para a mais velha: "nome|valor|nota|perfil".
-local ultimas = {}
-for linha in string.gmatch(tostring(vise.storage.get("ultimas") or ""), "[^\n]+") do
-    local nome, valor, nota, perfil = string.match(linha, "^(.-)|(%d+)|([%d%.]+)|(.*)$")
-    if nome ~= nil and #ultimas < 5 then
-        table.insert(ultimas, { nome = nome, valor = tonumber(valor), nota = tonumber(nota) or 5, perfil = perfil })
-    end
-end
+-- Tudo isto e de quem esta jogando, e quem preenche e Perfil.carregar.
+local modelo_registrado = nil
+local corridas, ganhos, soma_notas = 0, 0, 0
+local avaliacoes = {} -- da mais nova para a mais velha: { nome, nota, comentario }
+local ultimas = {} -- ultimas corridas, da mais nova para a mais velha: { nome, valor, nota, perfil }
 local sessao = { corridas = 0, ganhos = 0, segundos = 0 } -- desde que o jogo abriu
 
 -- O que o motorista aceita, escolhido no app.
@@ -224,29 +209,56 @@ local DISTANCIAS = {
     curtas = { nome = "Curtas", proxima = "longas", minimo = 500, maximo = 1100 },
     longas = { nome = "Longas", proxima = "todas", minimo = 1400, maximo = 2600 },
 }
-local preferencias = {
-    distancia = tostring(vise.storage.get("pref_distancia") or "todas"),
-    babydriver = vise.storage.get("pref_babydriver") ~= false,
-}
-if DISTANCIAS[preferencias.distancia] == nil then
-    preferencias.distancia = "todas"
-end
+local preferencias = { distancia = "todas", babydriver = true }
 for _, chave in ipairs({ "pref_botoes", "pref_suspeito", "sondas_ok" }) do
     if vise.storage.get(chave) ~= nil then
         vise.storage.set(chave, nil) -- opcao que saiu do app
     end
 end
--- Historico de cada carro registrado: "modelo|corridas|ganhos".
-local historico = {}
-for linha in string.gmatch(tostring(vise.storage.get("carros") or ""), "[^\n]+") do
-    local modelo, n, valor = string.match(linha, "^(.-)|(%d+)|(%d+)$")
-    if modelo ~= nil then
-        historico[modelo] = { corridas = tonumber(n), ganhos = tonumber(valor) }
-    end
-end
+local historico = {} -- por modelo de veiculo registrado: { corridas, ganhos }
 local para_avaliar = nil -- passageiro que ainda nao recebeu a sua nota
 local evitar = {} -- quem recebeu 1 ou 2 estrelas nao aparece mais nesta sessao
 local tela_app = "inicio" -- inicio | carro | avaliar | avaliacoes
+
+Perfil.GUARDAR = 50 -- avaliacoes e corridas guardadas de cada personagem
+
+function Perfil.carregar(dono)
+    Perfil.sessoes[Perfil.dono] = { sessao = sessao, para_avaliar = para_avaliar }
+    Perfil.dono = dono
+    local antes = Perfil.sessoes[dono] or {}
+    sessao = antes.sessao or { corridas = 0, ganhos = 0, segundos = 0 }
+    para_avaliar = antes.para_avaliar
+    tela_app = "inicio"
+
+    modelo_registrado = Perfil.ler("modelo")
+    corridas = tonumber(Perfil.ler("corridas")) or 0
+    ganhos = tonumber(Perfil.ler("ganhos")) or 0
+    soma_notas = tonumber(Perfil.ler("soma_notas")) or 0
+    avaliacoes, ultimas, historico = {}, {}, {}
+    for linha in string.gmatch(tostring(Perfil.ler("avaliacoes") or ""), "[^\n]+") do
+        local nome, nota, comentario = string.match(linha, "^(.-)|([%d%.]+)|(.*)$")
+        if nome ~= nil and #avaliacoes < Perfil.GUARDAR then
+            table.insert(avaliacoes, { nome = nome, nota = tonumber(nota) or 5, comentario = comentario })
+        end
+    end
+    for linha in string.gmatch(tostring(Perfil.ler("ultimas") or ""), "[^\n]+") do
+        local nome, valor, nota, perfil = string.match(linha, "^(.-)|(%d+)|([%d%.]+)|(.*)$")
+        if nome ~= nil and #ultimas < Perfil.GUARDAR then
+            table.insert(ultimas, { nome = nome, valor = tonumber(valor), nota = tonumber(nota) or 5, perfil = perfil })
+        end
+    end
+    for linha in string.gmatch(tostring(Perfil.ler("carros") or ""), "[^\n]+") do
+        local modelo, n, valor = string.match(linha, "^(.-)|(%d+)|(%d+)$")
+        if modelo ~= nil then
+            historico[modelo] = { corridas = tonumber(n), ganhos = tonumber(valor) }
+        end
+    end
+    local distancia = tostring(Perfil.ler("pref_distancia") or "todas")
+    preferencias.distancia = if DISTANCIAS[distancia] ~= nil then distancia else "todas"
+    preferencias.babydriver = Perfil.ler("pref_babydriver") ~= false
+    Memoria.carregar()
+end
+Perfil.carregar("jason")
 
 local pagamento = nil -- { valor, tentativas, espera }
 local fora_s = 0
@@ -1026,8 +1038,8 @@ local function comentar(r)
     local todos, novos = comentarios_para(r), {}
     for _, texto in ipairs(todos) do
         local visto = false
-        for _, a in ipairs(avaliacoes) do
-            visto = visto or a.comentario == texto
+        for i, a in ipairs(avaliacoes) do
+            visto = visto or i <= 4 and a.comentario == texto
         end
         if not visto then
             table.insert(novos, texto)
@@ -1045,22 +1057,22 @@ local function guardar_corrida(r)
         end
     end
     table.insert(ultimas, 1, { nome = r.nome, valor = r.total, nota = if r.sem_avaliacao then 0 else r.nota, perfil = perfil })
-    ultimas[6] = nil
+    ultimas[Perfil.GUARDAR + 1] = nil
     local linhas = {}
     for _, u in ipairs(ultimas) do
         table.insert(linhas, string.format("%s|%d|%.1f|%s", u.nome, u.valor, u.nota, u.perfil))
     end
-    vise.storage.set("ultimas", table.concat(linhas, "\n"))
+    Perfil.gravar("ultimas", table.concat(linhas, "\n"))
 end
 
 local function guardar_avaliacao(r)
     table.insert(avaliacoes, 1, { nome = r.nome, nota = r.nota, comentario = r.comentario })
-    avaliacoes[5] = nil
+    avaliacoes[Perfil.GUARDAR + 1] = nil
     local linhas = {}
     for _, a in ipairs(avaliacoes) do
         table.insert(linhas, string.format("%s|%.1f|%s", a.nome, a.nota, a.comentario))
     end
-    vise.storage.set("avaliacoes", table.concat(linhas, "\n"))
+    Perfil.gravar("avaliacoes", table.concat(linhas, "\n"))
 end
 
 local function media_notas()
@@ -1156,7 +1168,7 @@ local function somar_ao_carro(modelo, valor)
     for m, v in pairs(historico) do
         table.insert(linhas, string.format("%s|%d|%d", m, v.corridas, v.ganhos))
     end
-    vise.storage.set("carros", table.concat(linhas, "\n"))
+    Perfil.gravar("carros", table.concat(linhas, "\n"))
 end
 
 local function agendar_oferta(segundos)
@@ -1182,9 +1194,9 @@ corrida = MissionFlow.new("rydecar", {
         sessao.corridas += 1
         sessao.ganhos += r.total + premio
         soma_notas += r.nota
-        vise.storage.set("corridas", corridas)
-        vise.storage.set("ganhos", ganhos)
-        vise.storage.set("soma_notas", soma_notas)
+        Perfil.gravar("corridas", corridas)
+        Perfil.gravar("ganhos", ganhos)
+        Perfil.gravar("soma_notas", soma_notas)
         somar_ao_carro(r.modelo, r.total)
         pagamento = { valor = r.total + premio, tentativas = 0, espera = 0 }
         agendar_oferta()
@@ -2158,7 +2170,7 @@ corrida:state("viagem", {
         d.viagem_s = 0
         d.moto = eh_moto(d.carro)
         if d.passageiro.perfil == PERFIS.cidade then
-            vise.storage.set("viajou", true)
+            Perfil.gravar("viajou", true)
         end
         if assalto then
             if testando_assalto() then
@@ -2402,7 +2414,7 @@ local function criar_oferta(carro)
     -- Viagem longa: nao tira a vez do VIP nem do assalto.
     if destino == nil and perfil ~= PERFIS.vip and preferencias.distancia ~= "curtas" then
         local chance = CONFIG.CHANCE_CIDADE * (if preferencias.distancia == "longas" then 2 else 1)
-        if corridas >= CONFIG.CIDADE_ESTREIA and vise.storage.get("viajou") ~= true then
+        if corridas >= CONFIG.CIDADE_ESTREIA and Perfil.ler("viajou") ~= true then
             chance = 1
         end
         if ofertas_sem_cidade >= CONFIG.CIDADE_INTERVALO and math.random() < chance then
@@ -2489,7 +2501,7 @@ local function registrar_carro()
         return
     end
     modelo_registrado = modelo
-    vise.storage.set("modelo", modelo)
+    Perfil.gravar("modelo", modelo)
     avisar(ficha.nome, 6, {
         titulo = "Carro registrado",
         resumo = "Carro registrado",
@@ -2692,8 +2704,10 @@ local function linhas_avaliar()
 end
 
 local function linhas_avaliacoes()
-    local linhas =
-        { { icone = "arrow-left", titulo = "Voltar", esquerda = "Voltar para o início", acao = ir_para("inicio") } }
+    local linhas = {
+        { icone = "arrow-left", titulo = "Voltar", esquerda = "Voltar para o início", acao = ir_para("inicio") },
+        rola = true,
+    }
     if #avaliacoes == 0 then
         table.insert(
             linhas,
@@ -2707,10 +2721,15 @@ local function linhas_avaliacoes()
         direita = tostring(Memoria.quantos_fieis()),
         acao = ir_para("fieis"),
     })
-    for i, a in ipairs(avaliacoes) do
-        if i > 3 then
-            break -- cabem cinco cartoes
-        end
+    if corridas > 0 then
+        table.insert(linhas, {
+            icone = "star",
+            titulo = "Sua nota",
+            esquerda = if corridas == 1 then Idioma.t("1 corrida") else Idioma.t("%d corridas", corridas),
+            direita = string.format("%.2f", media_notas()),
+        })
+    end
+    for _, a in ipairs(avaliacoes) do
         table.insert(linhas, {
             icone = "message-square",
             titulo = string.format("%s  %.1f", a.nome, a.nota),
@@ -2785,7 +2804,7 @@ end
 
 -- Resumo desta sessao e as ultimas corridas.
 local function linhas_ganhos()
-    local linhas = { linha_voltar(), compacto = true }
+    local linhas = { linha_voltar(), compacto = true, rola = true }
     table.insert(linhas, {
         icone = "wallet",
         titulo = "Nesta sessão",
@@ -2809,13 +2828,10 @@ end
 
 -- Quem ja andou com voce: os fieis e quem esta perto de virar.
 local function linhas_fieis()
-    local linhas = { linha_voltar(), compacto = true }
+    local linhas = { linha_voltar(), compacto = true, rola = true }
     linhas[1].esquerda = "Voltar para avaliações"
     linhas[1].acao = ir_para("avaliacoes")
-    for i, p in ipairs(Memoria.lista()) do
-        if i > 6 then
-            break
-        end
+    for _, p in ipairs(Memoria.lista()) do
         table.insert(linhas, {
             icone = if p.fiel then "badge-check" else "user",
             titulo = p.nome,
@@ -2867,7 +2883,7 @@ end
 local function alternar(chave)
     return function()
         preferencias[chave] = not preferencias[chave]
-        vise.storage.set("pref_" .. chave, preferencias[chave])
+        Perfil.gravar("pref_" .. chave, preferencias[chave])
     end
 end
 
@@ -2885,7 +2901,7 @@ local function linhas_preferencias()
             cor = Tela.MENTA,
             acao = function()
                 preferencias.distancia = DISTANCIAS[preferencias.distancia].proxima
-                vise.storage.set("pref_distancia", preferencias.distancia)
+                Perfil.gravar("pref_distancia", preferencias.distancia)
             end,
         },
         {
@@ -3143,6 +3159,14 @@ local function atualizar_textos(dt)
     local quem = Voz.protagonista()
     if quem ~= nil then
         Idioma.ela = quem == "lucia"
+        -- Uma corrida em andamento, e o dinheiro dela, terminam no nome de quem comecou.
+        if quem ~= Perfil.dono and not corrida_ativa() and pagamento == nil then
+            if online then
+                ficar_offline()
+            end
+            Perfil.carregar(quem)
+            vise.log(string.format("rydecar: perfil de %s, %d corridas", quem, corridas))
+        end
     end
     local carro = if corrida_ativa() and dados_corrida ~= nil then dados_corrida.carro else carro_dirigido()
     if carro ~= nil and existe(carro) then

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Memoria do Rydeme DRIVER: quem ja andou com voce, como foi, e o que muda quando a pessoa volta.
 -- Assaltantes ficam de fora.
+local Perfil = require("rydeme_perfil")
+
 local Memoria = {}
 
 local GUARDAR = 20 -- pessoas lembradas
@@ -19,12 +21,17 @@ local LEMBRANCAS = {
 
 -- Da mais nova para a mais velha: { nome, corridas, boas, ruins, nota_p, fato }
 local pessoas = {}
-for linha in string.gmatch(tostring(vise.storage.get("memoria") or ""), "[^\n]+") do
-    local nome, c, b, r, n, fato = string.match(linha, "^([^|]+)|(%d+)|(%d+)|(%d+)|([%d%.]+)|(%a+)$")
-    if nome ~= nil and LEMBRANCAS[fato] ~= nil and #pessoas < GUARDAR then
-        table.insert(pessoas, {
-            nome = nome, corridas = tonumber(c), boas = tonumber(b), ruins = tonumber(r), nota_p = tonumber(n) or 4.5, fato = fato,
-        })
+
+-- Le os conhecidos de quem esta jogando.
+function Memoria.carregar()
+    pessoas = {}
+    for linha in string.gmatch(tostring(Perfil.ler("memoria") or ""), "[^\n]+") do
+        local nome, c, b, r, n, fato = string.match(linha, "^([^|]+)|(%d+)|(%d+)|(%d+)|([%d%.]+)|(%a+)$")
+        if nome ~= nil and LEMBRANCAS[fato] ~= nil and #pessoas < GUARDAR then
+            table.insert(pessoas, {
+                nome = nome, corridas = tonumber(c), boas = tonumber(b), ruins = tonumber(r), nota_p = tonumber(n) or 4.5, fato = fato,
+            })
+        end
     end
 end
 
@@ -33,7 +40,7 @@ local function guardar()
     for _, p in ipairs(pessoas) do
         table.insert(linhas, string.format("%s|%d|%d|%d|%.1f|%s", p.nome, p.corridas, p.boas, p.ruins, p.nota_p, p.fato))
     end
-    vise.storage.set("memoria", table.concat(linhas, "\n"))
+    Perfil.gravar("memoria", table.concat(linhas, "\n"))
 end
 
 local function achar(nome)

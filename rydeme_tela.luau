@@ -57,6 +57,7 @@ local pecas, pico, falhas = 0, 0, 0
 local app_id = nil
 local espera_app = 0
 local aberto, selecao, abertura = false, 1, 0
+local topo, segura_s = 0, 0 -- cartoes que ja rolaram para cima; tempo com a seta apertada
 local abrir_pedido = false
 
 local fila = {}
@@ -460,8 +461,19 @@ local function desenhar_app(linhas, dt)
     icone("marca_vidro", tx + 14, ty + 10, 30)
     escrever("titulo", "Rydeme DRIVER", tx + 54, ty + 12, BRANCO)
 
-    for i, l in ipairs(if linhas.compacto then linhas else {}) do
-        local cx, cy = tx + 12, ty + 52 + (i - 1) * 66
+    -- A lista maior que a tela rola para o cartao escolhido aparecer sempre.
+    local cabem = if linhas.compacto then 7 else 5
+    topo = math.clamp(topo, math.max(0, selecao - cabem), math.max(0, selecao - 1))
+    topo = math.min(topo, math.max(0, #linhas - cabem))
+    if #linhas > cabem then
+        local altura = 454
+        retangulo(tx + 314, ty + 52, 3, altura, TRILHO)
+        retangulo(tx + 314, ty + 52 + altura * topo / #linhas, 3, altura * cabem / #linhas, MENTA)
+    end
+
+    for i = topo + 1, if linhas.compacto then math.min(#linhas, topo + cabem) else 0 do
+        local l = linhas[i]
+        local cx, cy = tx + 12, ty + 52 + (i - topo - 1) * 66
         forma("compacto", cx, cy)
         icone(l.icone, cx + 12, cy + 19, 22, MENTA)
         escrever("titulo", caber("titulo", l.titulo, l.direita, 239), cx + 45, cy + 5, BRANCO)
@@ -479,8 +491,9 @@ local function desenhar_app(linhas, dt)
             forma("selecao_compacta", cx - 4, cy - 4)
         end
     end
-    for i, l in ipairs(if linhas.compacto then {} else linhas) do
-        local cx, cy = tx + 12, ty + 50 + (i - 1) * 92
+    for i = topo + 1, if linhas.compacto then 0 else math.min(#linhas, topo + cabem) do
+        local l = linhas[i]
+        local cx, cy = tx + 12, ty + 50 + (i - topo - 1) * 92
         forma("cartao", cx, cy)
         icone(l.icone, cx + 12, cy + 11, 22, MENTA)
         escrever("titulo", caber("titulo", l.titulo, "", 247), cx + 43, cy + 9, BRANCO)
@@ -526,7 +539,7 @@ local function andar(linhas, passo)
     local i = selecao
     for _ = 1, #linhas do
         i = (i - 1 + passo) % #linhas + 1
-        if linhas[i].acao ~= nil then
+        if linhas.rola or linhas[i].acao ~= nil then
             selecao = i
             return
         end
@@ -535,10 +548,11 @@ end
 
 local assinatura_tela = nil
 
-local function usar_app(linhas, nome_tela)
+local function usar_app(linhas, nome_tela, dt)
     -- Tela nova: comeca no primeiro cartao que faz alguma coisa.
-    if nome_tela ~= assinatura_tela or linhas[selecao] == nil or linhas[selecao].acao == nil then
+    if nome_tela ~= assinatura_tela or linhas[selecao] == nil or not linhas.rola and linhas[selecao].acao == nil then
         assinatura_tela = nome_tela
+        topo = 0
         selecao = 0
         andar(linhas, 1)
         selecao = math.max(selecao, 1)
@@ -569,6 +583,14 @@ local function usar_app(linhas, nome_tela)
         andar(linhas, -1)
     elseif proximo then
         andar(linhas, 1)
+    end
+    -- Na lista comprida, segurar a seta continua descendo ou subindo, e para nas pontas.
+    local sobe = entrada_.pad_is_down("DPAD_UP") or entrada_.is_down("UP")
+    local desce = entrada_.pad_is_down("DPAD_DOWN") or entrada_.is_down("DOWN")
+    segura_s = if linhas.rola and sobe ~= desce then segura_s + dt else 0
+    if segura_s > 0.45 then
+        segura_s -= 0.1
+        selecao = math.clamp(selecao + (if sobe then -1 else 1), 1, #linhas)
     end
 end
 
@@ -931,7 +953,7 @@ function Tela.tick(dt, d)
             achar_celular()
             celular.espera = if celular.objeto ~= nil then 0.5 else 0.1
         end
-        usar_app(d.linhas(), d.tela())
+        usar_app(d.linhas(), d.tela(), dt)
     end
 
     -- Um desenho dura um quadro do jogo: dois no mesmo quadro sairiam sobrepostos.
