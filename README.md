@@ -217,7 +217,7 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 - Listar as pessoas por perto pode dar uma travada de uns 50 ms. Acontece uma vez na corrida comum e algumas vezes em uma fuga longa.
 - O suporte a moto é novo. Cair da moto e subir de novo ainda não foi confirmado no jogo.
 - Algumas partes usam funções do jogo que poucos mods testaram. Se o jogo cair na primeira vez que uma delas rodar, o mod a desliga na próxima vez.
-- As viagens longas, os passageiros com memória, a despedida e as corridas com a Lucia passaram no simulador, mas ainda não foram confirmados no jogo.
+- Confirmado no jogo: despedida com voz, perfis separados, app no celular do Jason e da Lucia, listas que rolam, passageiros guardados na memória e oferta de viagem longa. Ainda em teste: uma viagem longa até o fim, a volta de um passageiro conhecido e uma corrida com a Lucia.
 
 ## Licença e créditos
 
