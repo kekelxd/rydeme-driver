@@ -12,6 +12,8 @@ itens += [(aqui / n, f"rydeme-driver/{n}") for n in ("LICENSE", "TERCEIROS.txt")
 # No pacote, os guias se chamam LEIA-ME.md (portugues) e README.md (ingles).
 pt = (aqui / "README.md").read_text(encoding="utf8").replace("README.en.md", "README.md")
 en = (aqui / "README.en.md").read_text(encoding="utf8").replace("README.md", "LEIA-ME.md")
+# O icone do topo so existe no repositorio.
+pt, en = (t[t.index("# Rydeme DRIVER"):] for t in (pt, en))
 with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
     for origem, nome in itens:
         z.write(origem, nome)

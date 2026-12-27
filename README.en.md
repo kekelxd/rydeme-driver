@@ -1,3 +1,5 @@
+<img src="arte/icone-512.png" width="140" alt="Rydeme DRIVER">
+
 # Rydeme DRIVER
 
 **English** | [Português](README.md)
