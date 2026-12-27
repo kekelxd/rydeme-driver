@@ -1,13 +1,13 @@
 # Rydeme DRIVER
 
-Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second app to your character's phone, **Rydeme DRIVER**; the game's own Rydeme app stays as it is. It is written in Luau for [VISE](https://github.com/letilav0/VISE) and is for offline play only.
+**English** | [Português](LEIA-ME.md)
 
-Português: [LEIA-ME.md](LEIA-ME.md)
+Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second app to your character's phone, **Rydeme DRIVER**; the game's own Rydeme app stays as it is. It is written in Luau for [VISE](https://github.com/letilav0/VISE) and is for offline play only.
 
 ## What it does
 
 - **Driver app on the in-game phone:** go online, register your vehicle, check earnings, rate riders and read reviews.
-- **Cars and motorcycles:** four classes (Economy, Comfort, Luxury, Motorcycle), each with its own fare.
+- **Cars and motorcycles:** four classes (Economy, Comfort, Luxury, Motorcycle), with fares that depend on the class.
 - **Riders with different needs:** some are late, some want a smooth trip, VIPs expect comfort. Your driving sets your rating and tip.
 - **Dynamic pricing:** rain, storms, night, rush hour and airport trips raise the fare.
 - **Real places:** about two thirds of regular trips end at an actual business on the map.

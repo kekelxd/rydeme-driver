@@ -1,8 +1,52 @@
 # Rydeme DRIVER
 
-App de motorista para GTA VI 1.0.2.1, feito em Luau para o [VISE](https://github.com/letilav0/VISE). Somente offline.
-English: [README.md](README.md)
-O Rydeme original do jogo continua igual: este é um segundo ícone no celular.
+**Português** | [English](README.md)
+
+Trabalhe como motorista de aplicativo no modo história do GTA VI 1.0.2.1. O mod põe um segundo app no celular do personagem, o **Rydeme DRIVER**; o Rydeme original do jogo continua igual. É escrito em Luau para o [VISE](https://github.com/letilav0/VISE) e funciona somente offline.
+
+## O que o mod faz
+
+- **App de motorista no celular do jogo:** fique online, registre o veículo, veja seus ganhos, avalie passageiros e leia as avaliações.
+- **Carros e motos:** quatro categorias (Econômico, Conforto, Luxo e Moto), com tarifas que mudam conforme a categoria.
+- **Passageiros diferentes:** uns estão atrasados, outros querem viagem suave, e o VIP exige conforto. O jeito de dirigir decide a sua nota e a gorjeta.
+- **Preço dinâmico:** chuva, temporal, noite, horário de pico e ida ao aeroporto aumentam o valor.
+- **Lugares de verdade:** cerca de dois terços das corridas comuns terminam em um estabelecimento do mapa.
+- **Modo Babydriver:** leve assaltantes mascarados para longe de uma loja ou de um banco, despiste a polícia e chegue ao esconderijo.
+- **Quatro idiomas:** português, inglês, espanhol e francês, conforme o idioma do jogo.
+
+## Instalação
+
+1. Instale o [VISE](https://github.com/letilav0/VISE/releases/latest) no seu port: baixe o `VISE-Runner-Bundle-*-windows-x64.zip`, extraia tudo e abra `Install-VISE.cmd`.
+2. Abra o jogo uma vez e confira se o `vise.log`, ao lado do `.exe` do port, tem a linha `matched target image: build='1.0.2.1'`.
+3. Baixe o `rydeme-driver-*.zip` em [Releases](../../releases/latest) e extraia na pasta do port, a que tem o `.exe` e a pasta `scripts`. Aceite juntar as pastas.
+4. Abra o jogo no modo história e abra o celular: **Rydeme DRIVER** aparece como mais um app.
+
+No fim, os arquivos ficam assim:
+
+```text
+<pasta do port>/
+  scripts/
+    rydecar.luau
+    lib/rydeme_*.luau
+    rydecar/atlas_*.png, icone.png
+```
+
+Não use "Download ZIP" do botão Code: ali os arquivos não estão nas pastas certas.
+Para remover, apague esses arquivos. O progresso fica em `scripts/.data/rydecar.json`.
+
+## Em quais ports funciona
+
+O mod não depende do port, e sim do VISE. O que foi testado está separado do que só deve funcionar:
+
+| Port | Situação |
+|---|---|
+| Vodka Continued | testado em jogo com VISE 1.0.1 |
+| LARP, CNF-Larp, LarpCity, LARPSLOP, ReVIctory, Vesper, VIctory, Vodka | o VISE informa que foi verificado neles; este mod ainda não |
+| LARP More Better, Clancy, Darner e outros que o instalador do VISE reconhece | deve funcionar; ainda não testado |
+| Coroq e Kelvaroq | o VISE entra de outro jeito (pacote `VISE-Kelvaroq`); não testado |
+| Linux (PengVIn, xmem) | não testado |
+
+Testou em outro port? Conte em Issues, com o `vise.log`. Antes de enviar, apague dele o que mostrar o seu nome de usuário.
 
 ## Como usar
 
@@ -64,40 +108,6 @@ Os avisos saem na notificação do próprio celular do jogo, com o ícone do app
 A oferta fica só ali, com um lembrete aos 10 segundos. Durante a corrida, uma notificação sai a cada
 etapa, perto da chegada e uma vez por minuto, com distância e prazo. Para ver ao vivo, abra o app. Se o jogo recusar a notificação, o cartão assume. Para usar só os cartões: `NOTIFICACAO_DO_CELULAR = false` em `rydeme_tela.luau`.
 
-## Instalação
-
-1. Instale o [VISE](https://github.com/letilav0/VISE/releases/latest) no seu port: baixe o `VISE-Runner-Bundle-*-windows-x64.zip`, extraia tudo e abra `Install-VISE.cmd`.
-2. Abra o jogo uma vez e confira se o `vise.log`, ao lado do `.exe` do port, tem a linha `matched target image: build='1.0.2.1'`.
-3. Baixe o `rydeme-driver-*.zip` em [Releases](../../releases/latest) e extraia na pasta do port, a que tem o `.exe` e a pasta `scripts`. Aceite juntar as pastas.
-4. Abra o jogo no modo história e abra o celular: **Rydeme DRIVER** aparece como mais um app.
-
-No fim, os arquivos ficam assim:
-
-```text
-<pasta do port>/
-  scripts/
-    rydecar.luau
-    lib/rydeme_*.luau
-    rydecar/atlas_*.png, icone.png
-```
-
-Não use "Download ZIP" do botão Code: ali os arquivos não estão nas pastas certas.
-Para remover, apague esses arquivos. O progresso fica em `scripts/.data/rydecar.json`.
-
-## Em quais ports funciona
-
-O mod não depende do port, e sim do VISE. O que foi testado está separado do que só deve funcionar:
-
-| Port | Situação |
-|---|---|
-| Vodka Continued | testado em jogo com VISE 1.0.1 |
-| LARP, CNF-Larp, LarpCity, LARPSLOP, ReVIctory, Vesper, VIctory, Vodka | o VISE informa que foi verificado neles; este mod ainda não |
-| LARP More Better, Clancy, Darner e outros que o instalador do VISE reconhece | deve funcionar; ainda não testado |
-| Coroq e Kelvaroq | o VISE entra de outro jeito (pacote `VISE-Kelvaroq`); não testado |
-| Linux (PengVIn, xmem) | não testado |
-
-Testou em outro port? Conte em Issues, com o `vise.log`. Antes de enviar, apague dele o que mostrar o seu nome de usuário.
-
 ## Ajustes
 
 - Preços, distâncias, tempos, categorias e perfis: `CONFIG`, `CATEGORIAS` e `PERFIS`, no começo de `rydecar.luau`.
@@ -107,8 +117,6 @@ Testou em outro port? Conte em Issues, com o `vise.log`. Antes de enviar, apague
 - Comentários das avaliações: `COMENTARIOS`, em `rydecar.luau`.
 - Textos e ícones: edite `rydeme_idioma.luau`, `arte/frases.txt` ou `arte/icones.mjs` e, dentro de `arte`, rode
   `npm install lucide-react sharp`, `node icones.mjs _tmp` e `python gerar.py _tmp ../rydecar <dm-sans-latin.woff2>`.
-
-Licença: GPL 3.0 (`LICENSE`). Ícones Lucide, letras DM Sans e coordenadas de terceiros estão em `TERCEIROS.txt`.
 
 ## Tela inicial, nível e preferências
 
@@ -166,3 +174,15 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 - Toque a buzina para aceitar, no botão que você já usa para ela no jogo. Se ela já estava tocando quando a oferta chegou, solte e toque de novo.
 - Para recusar, deixe a oferta expirar ou recuse no app. No teclado, F6 aceita e F5 recusa.
 - O rodapé do app mostra botões de Xbox, PlayStation ou teclado conforme o último aparelho usado.
+
+## Limites conhecidos
+
+- Listar as pessoas por perto pode dar uma travada de uns 50 ms. Acontece uma vez na corrida comum e algumas vezes em uma fuga longa.
+- O suporte a moto é novo. Cair da moto e subir de novo ainda não foi confirmado no jogo.
+- Algumas partes usam funções do jogo que poucos mods testaram. Se o jogo cair na primeira vez que uma delas rodar, o mod a desliga na próxima vez.
+
+## Licença e créditos
+
+Licença [GNU GPL 3.0](LICENSE). Os ícones são do [Lucide](https://lucide.dev), as letras usam DM Sans, e as coordenadas dos lugares vêm de [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes), pelo VISE. Os detalhes estão em [TERCEIROS.txt](TERCEIROS.txt).
+
+Projeto de fã, não oficial, sem ligação com a Rockstar Games ou a Take-Two Interactive. Não contém arquivos do jogo; você precisa ter a sua própria cópia.
