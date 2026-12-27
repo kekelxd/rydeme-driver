@@ -233,6 +233,8 @@ local FRASES = {
     ["Tranquilo"] = { "Relaxed", "Tranquilo", "Tranquille" },
     ["Quer uma viagem suave"] = { "Wants a smooth trip", "Quiere un viaje suave", "Veut un trajet doux" },
     ["Exige conforto, paga bem"] = { "Wants comfort, pays well", "Exige confort, paga bien", "Exigeant, paie bien" },
+    ["Viagem longa"] = { "Long trip", "Viaje largo", "Long trajet" },
+    ["Outra cidade, paga 4x"] = { "Another town, pays 4x", "Otra ciudad, paga 4x", "Autre ville, paie 4x" },
     ["Assalto a loja"] = { "Store robbery", "Asalto a tienda", "Braquage" },
     ["Assalto a banco"] = { "Bank robbery", "Asalto a banco", "Gros casse" },
     ["Fuga, paga 8x ou mais"] = { "Getaway, pays 8x or more", "Fuga, paga 8x o más", "Fuite, paie 8x ou plus" },
@@ -240,6 +242,7 @@ local FRASES = {
 
     -- Falas durante a corrida
     ["Estou atrasado, pode acelerar!"] = { "I'm late, step on it!", "¡Voy tarde, acelera!", "Je suis en retard, foncez !" },
+    ["A viagem é longa, bora!"] = { "Long way to go, let's roll!", "El viaje es largo, ¡vamos!", "La route est longue, allons-y !" },
     ["Dá pra ir mais rápido?"] = { "Can you go any faster?", "¿Puedes ir más rápido?", "On peut accélérer ?" },
     ["Vou perder meu compromisso!"] = { "I'll miss my appointment!", "¡Voy a perder mi cita!", "Je vais rater mon rendez-vous !" },
     ["Isso, continua assim!"] = { "Yes, keep it up!", "¡Eso, sigue así!", "Oui, continuez !" },
@@ -293,6 +296,8 @@ local FRASES = {
     ["Voou baixo, salvou meu trampo!"] = { "Flew here, saved my job!", "¡Voló, salvó mi trabajo!", "Il a volé, mon job est sauvé !" },
     ["Perdi meu compromisso."] = { "I missed my appointment.", "Perdí mi cita.", "J'ai raté mon rendez-vous." },
     ["Meu chefe vai me matar, mano."] = { "My boss will kill me, bro.", "Mi jefe me va a matar, bro.", "Mon patron va me tuer, frère." },
+    ["Cruzou o mapa e nem cansei."] = { "Crossed the map, felt great.", "Cruzó el mapa y ni me cansé.", "Toute la carte, sans fatigue." },
+    ["Longe pra caramba, valeu!"] = { "Crazy far, thanks!", "¡Lejísimos, gracias!", "Super loin, merci !" },
     ["Viagem tranquila, adorei."] = { "Quiet ride, loved it.", "Viaje tranquilo, me encantó.", "Trajet calme, j'ai adoré." },
     ["Paz total, quase dormi."] = { "So peaceful, I nearly slept.", "Paz total, casi me duermo.", "Trop calme, j'ai failli dormir." },
     ["Corre demais para o meu gosto."] = { "Too fast for my taste.", "Corre mucho para mi gusto.", "Trop rapide à mon goût." },

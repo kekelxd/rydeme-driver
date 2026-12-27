@@ -52,6 +52,13 @@ local CONFIG = {
 
     CHANCE_LUGAR = 0.65, -- corridas que terminam em um estabelecimento do mapa
 
+    -- Viagem longa: o passageiro quer ir para outra cidade. O preco esta em PERFIS.cidade.
+    CHANCE_CIDADE = 0.15, -- com a preferencia "Longas", o dobro; com "Curtas", nenhuma
+    CIDADE_MIN = 3000,
+    CIDADE_MAX = 10000,
+    CIDADE_INTERVALO = 4, -- outras ofertas entre uma viagem longa e a seguinte
+    CIDADE_ESTREIA = 5, -- com tantas corridas feitas, a primeira viagem longa vem logo
+
     -- Tempos em segundos
     ESPERA_OFERTA = 6,
     DURACAO_OFERTA = 20,
@@ -125,6 +132,14 @@ local PERFIS = {
         elogio = "Muito confortável, obrigado.",
         bom = { "Serviço de primeira.", "Chique demais, meu bem." },
         corrido = { "Esperava mais conforto.", "Luxo só no preço, viu?" },
+    },
+    cidade = {
+        nome = "Viagem longa", icone = "route", dica = "Outra cidade, paga 4x",
+        preco = 4, prazo = 1.3, batida = 0.6, atraso = 0.6, gorjeta = 0.2,
+        saudacao = "A viagem é longa, bora!",
+        apertado = "Vou perder meu compromisso!",
+        elogio = "Que viagem boa!",
+        bom = { "Cruzou o mapa e nem cansei.", "Longe pra caramba, valeu!" },
     },
     -- Modo Babydriver: a policia ja vem atras no embarque, e correr aumenta o dinheiro.
     loja = {
@@ -598,6 +613,48 @@ local function rua_do_lugar(l)
     return nil
 end
 
+-- Cidades das viagens longas: { nome, x, y, raio }.
+local CIDADES = {
+    { "Vice City", -300, 400, 2800 },
+    { "Hamlet", -2570, -3400, 900 },
+    { "Key Lento", -2685, -6152, 900 },
+    { "Watson Bay", -5055, -3273, 900 },
+    { "Port Gellhorn", -6350, 3500, 1000 },
+    { "Ambrosia", -2761, 4373, 800 },
+    { "West Kalaga", -2794, 6755, 1000 },
+    { "Capri", -6850, 230, 700 },
+}
+
+-- De longe o jogo pode nao ter a rua carregada. O destino comeca na porta do lugar e
+-- vai para a rua quando voce chega perto.
+local function acertar_rua(p, dist)
+    local l = p.provisorio
+    if l == nil or dist > p.tentar_em then
+        return
+    end
+    local r = rua_do_lugar(l)
+    if r == nil and dist < 160 then
+        local x, y, z, h = rua_proxima(l[3], l[4], l[5])
+        if x ~= nil and WorldNav.dist2d(l[3], l[4], x, y) < 150 then
+            r = { x = x, y = y, z = z, h = h }
+        end
+    end
+    if r ~= nil then
+        for k, v in pairs(r) do
+            p[k] = v
+        end
+        p.provisorio, p.raio = nil, nil
+        marcar(p)
+        vise.log("rydecar: rua do destino acertada na chegada")
+    else
+        p.tentar_em = math.max(dist - 60, if dist >= 160 then 150 else 40)
+        if dist < 60 then
+            p.provisorio, p.raio = nil, 60 -- sem rua nenhuma: vale parar por perto
+            vise.log("rydecar: destino sem rua, vale parar por perto")
+        end
+    end
+end
+
 -- Esconderijo: tambem aceita beco, patio e estacionamento, e o carro para na porta.
 local function rua_do_esconderijo(l)
     local x, y, z = l[3], l[4], l[5]
@@ -715,6 +772,48 @@ local function sortear_passeio(x, y, faixa)
         end
     end
     return nil
+end
+
+-- Um estabelecimento de outra cidade.
+local ofertas_sem_cidade = CONFIG.CIDADE_INTERVALO
+local function sortear_cidade(x, y)
+    local por_cidade, nomes = {}, {}
+    for _, c in ipairs(CIDADES) do
+        if WorldNav.dist2d(x, y, c[2], c[3]) > c[4] then
+            for _, l in ipairs(Lugares) do
+                local dist = WorldNav.dist2d(x, y, l[3], l[4])
+                if
+                    PASSEIOS[l[2]] ~= nil
+                    and not table.find(ultimos_passeios, l[1])
+                    and dist >= CONFIG.CIDADE_MIN
+                    and dist <= CONFIG.CIDADE_MAX
+                    and WorldNav.dist2d(l[3], l[4], c[2], c[3]) <= c[4]
+                then
+                    if por_cidade[c[1]] == nil then
+                        por_cidade[c[1]] = {}
+                        table.insert(nomes, c[1])
+                    end
+                    table.insert(por_cidade[c[1]], l)
+                end
+            end
+        end
+    end
+    if #nomes == 0 then
+        return nil
+    end
+    local cidade = nomes[math.random(#nomes)]
+    local l = por_cidade[cidade][math.random(#por_cidade[cidade])]
+    local p = rua_do_lugar(l)
+        or { x = l[3], y = l[4], z = l[5], h = 0, lugar = l[1], provisorio = l, tentar_em = 500 }
+    p.cidade = cidade
+    p.passeio = PASSEIOS[l[2]]
+    p.aeroporto = l[2] == "aeroporto"
+    p.porta = { x = l[3], y = l[4], z = l[5] }
+    table.insert(ultimos_passeios, l[1])
+    if #ultimos_passeios > 6 then
+        table.remove(ultimos_passeios, 1)
+    end
+    return p
 end
 
 -- ============================================================================
@@ -1545,7 +1644,7 @@ end
 
 local function chegou(ponto, carro)
     local dist, altura = distancia_ate(ponto)
-    return dist ~= nil and dist <= CONFIG.RAIO_PARADA and altura < 8 and velocidade(carro) < PARADO_MPS, dist
+    return dist ~= nil and dist <= (ponto.raio or CONFIG.RAIO_PARADA) and (ponto.raio ~= nil or altura < 8) and velocidade(carro) < PARADO_MPS, dist
 end
 
 corrida:state("oferta", {
@@ -2029,6 +2128,9 @@ corrida:state("viagem", {
         d.mochila = d.preco
         d.viagem_s = 0
         d.moto = eh_moto(d.carro)
+        if d.passageiro.perfil == PERFIS.cidade then
+            vise.storage.set("viajou", true)
+        end
         if assalto then
             if testando_assalto() then
                 vise.storage.set("teste_assalto", CONFIG.TESTE_ASSALTO)
@@ -2093,7 +2195,11 @@ corrida:state("viagem", {
         if dist == nil then
             return
         end
-        encostar_perto(alvo, dist)
+        if alvo.provisorio ~= nil then
+            acertar_rua(alvo, dist)
+        else
+            encostar_perto(alvo, dist)
+        end
         local dt = dt_ms / 1000
         cuidar_do_radio(d, dt)
         -- Repete, caso o jogo tire a protecao, e deixa a vida no registro.
@@ -2259,6 +2365,21 @@ local function criar_oferta(carro)
         agendar_oferta(5)
         return
     end
+    -- Viagem longa: nao tira a vez do VIP nem do assalto.
+    if destino == nil and perfil ~= PERFIS.vip and preferencias.distancia ~= "curtas" then
+        local chance = CONFIG.CHANCE_CIDADE * (if preferencias.distancia == "longas" then 2 else 1)
+        if corridas >= CONFIG.CIDADE_ESTREIA and vise.storage.get("viajou") ~= true then
+            chance = 1
+        end
+        if ofertas_sem_cidade >= CONFIG.CIDADE_INTERVALO and math.random() < chance then
+            destino = sortear_cidade(busca.x, busca.y)
+        end
+        if destino ~= nil then
+            perfil = PERFIS.cidade
+            ofertas_sem_cidade = -1
+        end
+    end
+    ofertas_sem_cidade += 1
     if destino == nil and math.random() < CONFIG.CHANCE_LUGAR then
         destino = sortear_passeio(busca.x, busca.y, faixa)
     end
@@ -2291,7 +2412,10 @@ local function criar_oferta(carro)
     }
     vise.log(string.format("rydecar: vias da corrida: busca %.0f mph, destino %.0f mph",
         limite_da_via(busca.x, busca.y, busca.z) or -1, limite_da_via(destino.x, destino.y, destino.z) or -1))
-    if busca.lugar ~= nil then
+    if destino.cidade ~= nil then
+        vise.log(string.format("rydecar: viagem longa ate %s: %s, %.0f m, $%d, rua %s", destino.cidade, destino.lugar, viagem_m,
+            dados_corrida.preco, if destino.provisorio ~= nil then "na chegada" else "ja achada"))
+    elseif busca.lugar ~= nil then
         vise.log("rydecar: assalto em " .. busca.lugar)
         vise.log("rydecar: esconderijo: " .. tostring(destino.lugar))
     else
@@ -2419,7 +2543,7 @@ local function linhas_oferta(d)
         {
             icone = d.passageiro.perfil.icone,
             titulo = nome_com_perfil(d.passageiro),
-            esquerda = if d.destino.passeio ~= nil and d.passageiro.perfil == PERFIS.comum then Idioma.t("Até %s", sem_bairro(d.destino.lugar)) else d.passageiro.perfil.dica,
+            esquerda = if d.destino.cidade ~= nil then Idioma.t("Até %s", d.destino.cidade) elseif d.destino.passeio ~= nil and d.passageiro.perfil == PERFIS.comum then Idioma.t("Até %s", sem_bairro(d.destino.lugar)) else d.passageiro.perfil.dica,
             direita = string.format("%.1f", d.passageiro.nota),
         },
         {
@@ -2828,7 +2952,7 @@ local function cartao_da_oferta()
         categoria = d.categoria.nome,
         preco = d.preco,
         busca = distancia_texto(d.busca_m),
-        lugar = d.busca.lugar or d.destino.lugar,
+        lugar = d.busca.lugar or d.destino.cidade or d.destino.lugar,
         ate = if d.destino.passeio ~= nil then d.destino else nil,
         tarifa = d.tarifa,
         viagem = distancia_texto(d.viagem_m),

@@ -483,7 +483,7 @@ local function desenhar_app(linhas, dt)
         local cx, cy = tx + 12, ty + 50 + (i - 1) * 92
         forma("cartao", cx, cy)
         icone(l.icone, cx + 12, cy + 11, 22, MENTA)
-        escrever("titulo", l.titulo, cx + 43, cy + 9, BRANCO)
+        escrever("titulo", caber("titulo", l.titulo, "", 247), cx + 43, cy + 9, BRANCO)
         escrever("linha", caber("linha", l.esquerda, l.direita, 271), cx + 13, cy + 53, CLARO)
         if l.direita ~= nil then
             escrever("linha", l.direita, cx + 284, cy + 53, CLARO, "d")
