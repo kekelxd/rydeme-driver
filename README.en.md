@@ -4,6 +4,8 @@
 
 Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second app to your character's phone, **Rydeme DRIVER**; the game's own Rydeme app stays as it is. It is written in Luau for [VISE](https://github.com/letilav0/VISE) and is for offline play only.
 
+**Open source, under the [GNU GPL 3.0](LICENSE).**
+
 ## What it does
 
 - **Driver app on the in-game phone:** go online, register your vehicle, check earnings, rate riders and read reviews.
@@ -76,6 +78,10 @@ Settings, prices and how to rebuild the artwork are described in [README.md](REA
 
 ## License and credits
 
-Licensed under the [GNU GPL 3.0](LICENSE). Icons are from [Lucide](https://lucide.dev), lettering uses DM Sans, and place coordinates come from [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) through VISE. Details are in [TERCEIROS.txt](TERCEIROS.txt).
+Rydeme DRIVER is open source under the [GNU GPL 3.0](LICENSE) (`GPL-3.0-only`). You may use, study, modify and redistribute it. If you distribute a version, modified or not, keep the same license and the copyright notices, and make the source code available.
+
+Fixes and ideas are welcome in Issues and Pull requests.
+
+Icons are from [Lucide](https://lucide.dev), lettering uses DM Sans, and place coordinates come from [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) through VISE. Details are in [TERCEIROS.txt](TERCEIROS.txt).
 
 This is an unofficial fan project, not affiliated with Rockstar Games or Take-Two Interactive. It contains no game files; you need your own copy of the game.

@@ -4,6 +4,8 @@
 
 Trabalhe como motorista de aplicativo no modo história do GTA VI 1.0.2.1. O mod põe um segundo app no celular do personagem, o **Rydeme DRIVER**; o Rydeme original do jogo continua igual. É escrito em Luau para o [VISE](https://github.com/letilav0/VISE) e funciona somente offline.
 
+**Projeto open source, sob a licença [GNU GPL 3.0](LICENSE).**
+
 ## O que o mod faz
 
 - **App de motorista no celular do jogo:** fique online, registre o veículo, veja seus ganhos, avalie passageiros e leia as avaliações.
@@ -183,6 +185,10 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 
 ## Licença e créditos
 
-Licença [GNU GPL 3.0](LICENSE). Os ícones são do [Lucide](https://lucide.dev), as letras usam DM Sans, e as coordenadas dos lugares vêm de [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes), pelo VISE. Os detalhes estão em [TERCEIROS.txt](TERCEIROS.txt).
+O Rydeme DRIVER é open source, sob a licença [GNU GPL 3.0](LICENSE) (`GPL-3.0-only`). Você pode usar, estudar, modificar e redistribuir o mod. Se distribuir uma versão, modificada ou não, mantenha a mesma licença e os avisos de autoria, e ofereça o código-fonte.
+
+Correções e ideias são bem-vindas em Issues e Pull requests.
+
+Os ícones são do [Lucide](https://lucide.dev), as letras usam DM Sans, e as coordenadas dos lugares vêm de [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes), pelo VISE. Os detalhes estão em [TERCEIROS.txt](TERCEIROS.txt).
 
 Projeto de fã, não oficial, sem ligação com a Rockstar Games ou a Take-Two Interactive. Não contém arquivos do jogo; você precisa ter a sua própria cópia.
