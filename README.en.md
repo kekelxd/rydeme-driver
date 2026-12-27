@@ -37,6 +37,16 @@ Do not use the "Download ZIP" option under the Code button: those files are not 
 
 To uninstall, delete those files. Your progress is stored in `scripts/.data/rydecar.json`.
 
+## Update
+
+1. Close the game.
+2. Download the newest `rydeme-driver-*.zip` from [Releases](../../releases/latest).
+3. Extract it into the same port folder and let it replace the files.
+
+Your progress is kept: it lives in `scripts/.data/rydecar.json`, which is not in the ZIP. If you changed settings inside the `.luau` files, write them down first, because updating replaces them.
+
+The mod does not tell you when a new version is out. To get a notification from GitHub, use **Watch → Custom → Releases** at the top of this page.
+
 ## Which ports it works on
 
 The mod depends on VISE, not on a specific port.

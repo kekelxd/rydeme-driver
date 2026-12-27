@@ -36,6 +36,16 @@ No fim, os arquivos ficam assim:
 Não use "Download ZIP" do botão Code: ali os arquivos não estão nas pastas certas.
 Para remover, apague esses arquivos. O progresso fica em `scripts/.data/rydecar.json`.
 
+## Como atualizar
+
+1. Feche o jogo.
+2. Baixe o `rydeme-driver-*.zip` mais novo em [Releases](../../releases/latest).
+3. Extraia na mesma pasta do port e aceite substituir os arquivos.
+
+Seu progresso continua: ele fica em `scripts/.data/rydecar.json`, que não vem no ZIP. Se você mudou ajustes dentro dos arquivos `.luau`, anote antes, porque a atualização os substitui.
+
+O mod não avisa quando sai versão nova. Para receber um aviso do GitHub, use **Watch → Custom → Releases** no topo desta página.
+
 ## Em quais ports funciona
 
 O mod não depende do port, e sim do VISE. O que foi testado está separado do que só deve funcionar:
