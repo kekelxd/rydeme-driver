@@ -58,7 +58,12 @@ local app_id = nil
 local espera_app = 0
 local aberto, selecao, abertura = false, 1, 0
 local topo, segura_s = 0, 0 -- cartoes que ja rolaram para cima; tempo com a seta apertada
-local abrir_pedido = false
+-- Abertura do app: pelo icone, ou pela seta para cima enquanto um aviso nosso esta na tela.
+local pedido_s = 0 -- quanto tempo o pedido de abrir ainda vale
+local chamou_s = 0 -- quanto tempo a seta para cima ainda abre o app
+local cel_antes, fora_s = false, 0
+local oferta_vista = nil
+local tela_s, moldura_y = 0, nil -- tempo na tela atual; altura da moldura de selecao
 
 local fila = {}
 local atual = nil
@@ -176,14 +181,14 @@ local function criar_vidro()
     return true
 end
 
--- Liga a nossa imagem ao vidro ao abrir e repete a cada segundo, caso o jogo ligue a dele.
+-- Liga a nossa imagem ao vidro ao abrir e repete sempre, caso o jogo ligue a dele.
 local function ligar_vidro(dt)
     local objeto = celular.objeto
     vidro.espera -= dt
     if vidro.objeto == objeto and vidro.espera > 0 then
         return
     end
-    vidro.espera = 1
+    vidro.espera = 0.3
     if vidro.objeto ~= objeto or vidro.original == nil then
         vidro.objeto = objeto
         vidro.original = nativo(ALVO_DO_OBJETO, "h,i32->i32", objeto, 0)
@@ -206,6 +211,7 @@ end
 -- Com o app aberto, as setas tambem movem o foco no menu do celular, que fica atras.
 -- O A nao pode abrir o icone que estiver la: o VISE segura esse toque para nos.
 local segurando, foco_inicial = false, nil
+local segurar_s, segurar_avisou = 0, false
 
 local function icone_em_foco()
     local ok, s = pcall(vise.gameui.phone.screen_state)
@@ -218,7 +224,8 @@ local function segurar_selecao(ligar)
     end
     local ok, feito = pcall(vise.gameui.phone.select_watch, SELECIONAR, ligar)
     segurando = ligar and ok and feito == true
-    if ligar and not segurando then
+    if ligar and not segurando and not segurar_avisou then
+        segurar_avisou = true
         vise.log("rydeme: o VISE nao segurou a selecao do celular: " .. tostring(feito))
     end
 end
@@ -231,6 +238,7 @@ function Tela.fechar()
         desligar_vidro()
     end
     aberto = false
+    fora_s = 0
     segurar_selecao(false)
 end
 
@@ -353,17 +361,17 @@ local function caber(estilo, frase, direita, espaco)
     return curtos[chave]
 end
 
--- alinhar: nil = esquerda, "d" = direita. Devolve a largura usada.
+-- alinhar: nil = esquerda, "d" = direita, "c" = centro. Devolve a largura usada.
 local function escrever(estilo, texto, x, y, cor, alinhar)
     texto = t(texto)
     local pronta = Atlas.frases[estilo][texto]
     if pronta ~= nil then
-        local x0 = if alinhar == "d" then x - pronta[5] else x
+        local x0 = if alinhar == "d" then x - pronta[5] elseif alinhar == "c" then x - pronta[5] / 2 else x
         peca(pronta, x0 - 1, y, pronta[3] / ESCALA, pronta[4] / ESCALA, cor)
         return pronta[5]
     end
     local lista, total = letras(estilo, texto)
-    local x0 = if alinhar == "d" then x - total else x
+    local x0 = if alinhar == "d" then x - total elseif alinhar == "c" then x - total / 2 else x
     for _, l in ipairs(lista) do
         if l[3] ~= " " then
             peca(l[1], x0 + l[2] - 1, y, l[1][3] / ESCALA, l[1][4] / ESCALA, cor)
@@ -438,7 +446,39 @@ local RODAPE = {
     },
 }
 
-local function desenhar_app(linhas, dt)
+-- Parte de cima em destaque: titulo, valor grande e, se houver, o circulo de concluido e a barra.
+-- Devolve onde comeca a lista de cartoes.
+local function desenhar_destaque(d)
+    escrever("titulo", d.titulo, 160, 50, BRANCO, "c")
+    local y = 76
+    if d.feito then
+        local cresce = suave(math.min(1, tela_s / 0.3))
+        local lado = 76 * (0.6 + 0.4 * cresce)
+        peca(Atlas.formas.feito, 160 - lado / 2, 118 - lado / 2, lado, lado)
+        y = 158
+    end
+    local valor = d.valor
+    if d.feito then
+        valor = math.floor(valor * suave(math.min(1, tela_s / 0.7)) + 0.5) -- o dinheiro sobe ate o total
+    end
+    escrever("grande", "$" .. valor, 160, y, BRANCO, "c")
+    y += 44
+    if d.legenda ~= nil then
+        escrever("linha", d.legenda, 160, y, CLARO, "c")
+        y += 24
+    end
+    if d.barra ~= nil then
+        retangulo(12, y + 4, 296, 5, TRILHO)
+        local cheia = math.clamp(d.barra, 0, 1)
+        if cheia > 0 then
+            retangulo(12, y + 4, 296 * cheia, 5, d.cor or MENTA)
+        end
+        y += 14
+    end
+    return y + 10
+end
+
+local function desenhar_app(linhas, dt, online)
     if not criar_vidro() then
         vidro.sem += dt
         if vidro.sem > 3 then
@@ -460,24 +500,38 @@ local function desenhar_app(linhas, dt)
     retangulo(tx, ty, 320, 560, FUNDO)
     icone("marca_vidro", tx + 14, ty + 10, 30)
     escrever("titulo", "Rydeme DRIVER", tx + 54, ty + 12, BRANCO)
+    if online then
+        local usa = escrever("mini", "Online", tx + 296, ty + 16, MENTA, "d")
+        retangulo(tx + 296 - usa - 11, ty + 22, 6, 6, MENTA)
+    end
+    tela_s += dt
+    local lista_y = if linhas.destaque ~= nil then desenhar_destaque(linhas.destaque) else 52
 
     -- A lista maior que a tela rola para o cartao escolhido aparecer sempre.
-    local cabem = if linhas.compacto then 7 else 5
+    local cabem = if linhas.compacto then (516 - lista_y + 6) // 66 else 5
     topo = math.clamp(topo, math.max(0, selecao - cabem), math.max(0, selecao - 1))
     topo = math.min(topo, math.max(0, #linhas - cabem))
     if #linhas > cabem then
-        local altura = 454
-        retangulo(tx + 314, ty + 52, 3, altura, TRILHO)
-        retangulo(tx + 314, ty + 52 + altura * topo / #linhas, 3, altura * cabem / #linhas, MENTA)
+        local altura = 506 - lista_y
+        retangulo(tx + 314, ty + lista_y, 3, altura, TRILHO)
+        retangulo(tx + 314, ty + lista_y + altura * topo / #linhas, 3, altura * cabem / #linhas, MENTA)
     end
+
+    -- A moldura desliza ate o cartao escolhido.
+    local alvo_y = if linhas.compacto then ty + lista_y + (selecao - topo - 1) * 66 else ty + 50 + (selecao - topo - 1) * 92
+    moldura_y = if moldura_y == nil or math.abs(alvo_y - moldura_y) < 1 then alvo_y
+        else moldura_y + (alvo_y - moldura_y) * math.min(1, dt * 24)
 
     for i = topo + 1, if linhas.compacto then math.min(#linhas, topo + cabem) else 0 do
         local l = linhas[i]
-        local cx, cy = tx + 12, ty + 52 + (i - topo - 1) * 66
+        local cx, cy = tx + 12, ty + lista_y + (i - topo - 1) * 66
         forma("compacto", cx, cy)
         icone(l.icone, cx + 12, cy + 19, 22, MENTA)
         escrever("titulo", caber("titulo", l.titulo, l.direita, 239), cx + 45, cy + 5, BRANCO)
-        escrever("linha", l.esquerda, cx + 45, cy + 30, CLARO)
+        escrever("linha", caber("linha", l.esquerda, l.detalhe or "", if l.barra ~= nil then 162 else 239), cx + 45, cy + 30, CLARO)
+        if l.detalhe ~= nil then
+            escrever("linha", l.detalhe, cx + 284, cy + 30, CLARO, "d")
+        end
         if l.direita ~= nil then
             escrever("linha", l.direita, cx + 284, cy + 7, l.cor or CLARO, "d")
         end
@@ -488,7 +542,7 @@ local function desenhar_app(linhas, dt)
             end
         end
         if i == selecao then
-            forma("selecao_compacta", cx - 4, cy - 4)
+            forma("selecao_compacta", cx - 4, moldura_y - 4)
         end
     end
     for i = topo + 1, if linhas.compacto then 0 else math.min(#linhas, topo + cabem) do
@@ -502,7 +556,7 @@ local function desenhar_app(linhas, dt)
             escrever("linha", l.direita, cx + 284, cy + 53, CLARO, "d")
         end
         if i == selecao then
-            forma("selecao", cx - 4, cy - 4)
+            forma("selecao", cx - 4, moldura_y - 4)
         end
     end
 
@@ -547,16 +601,30 @@ local function andar(linhas, passo)
 end
 
 local assinatura_tela = nil
+local titulo_escolhido = nil -- as linhas mudam durante a corrida: a moldura segue a linha, nao o numero
+local seta_guardada = nil -- seta apertada enquanto o app ainda abria
 
 local function usar_app(linhas, nome_tela, dt)
+    if nome_tela == assinatura_tela and titulo_escolhido ~= nil and (linhas[selecao] == nil or linhas[selecao].titulo ~= titulo_escolhido) then
+        for i, l in ipairs(linhas) do
+            if l.titulo == titulo_escolhido and (linhas.rola or l.acao ~= nil) then
+                selecao = i
+                break
+            end
+        end
+    end
     -- Tela nova: comeca no primeiro cartao que faz alguma coisa.
     if nome_tela ~= assinatura_tela or linhas[selecao] == nil or not linhas.rola and linhas[selecao].acao == nil then
+        if nome_tela ~= assinatura_tela then
+            tela_s, moldura_y = 0, nil
+        end
         assinatura_tela = nome_tela
         topo = 0
         selecao = 0
         andar(linhas, 1)
         selecao = math.max(selecao, 1)
     end
+    titulo_escolhido = linhas[selecao] ~= nil and linhas[selecao].titulo or nil
     local entrada_ = vise.input
     local anterior = entrada_.pad_just_pressed("DPAD_UP") or entrada_.just_pressed("UP")
     local proximo = entrada_.pad_just_pressed("DPAD_DOWN") or entrada_.just_pressed("DOWN")
@@ -566,9 +634,25 @@ local function usar_app(linhas, nome_tela, dt)
         Tela.fechar()
         return
     end
-    if abertura < 0.6 or not vidro.desenhado then
-        return -- ignora o toque que abriu o app, e nada se escolhe sem a tela ligada
+    -- O menu do jogo pode nao estar pronto quando o app abre junto com um aviso: insiste.
+    segurar_s -= dt
+    if not segurando and segurar_s <= 0 then
+        segurar_s = 0.5
+        segurar_selecao(true)
     end
+    foco_inicial = foco_inicial or icone_em_foco()
+    if abertura < 0.6 or not vidro.desenhado then
+        -- Nada se escolhe sem a tela ligada, mas a seta nao se perde: vale assim que ela liga.
+        -- O primeiro instante fica de fora, porque pode ser o toque que abriu o app.
+        if abertura > 0.2 and (anterior or proximo) then
+            seta_guardada = if anterior then -1 else 1
+        end
+        return
+    end
+    if seta_guardada ~= nil and not (anterior or proximo or confirmar) then
+        anterior, proximo = seta_guardada < 0, seta_guardada > 0
+    end
+    seta_guardada = nil
     if confirmar then
         -- Sem o VISE segurando o toque, o jogo abre o icone em foco: este app sai da frente.
         if not segurando and icone_em_foco() ~= foco_inicial then
@@ -592,6 +676,7 @@ local function usar_app(linhas, nome_tela, dt)
         segura_s -= 0.1
         selecao = math.clamp(selecao + (if sobe then -1 else 1), 1, #linhas)
     end
+    titulo_escolhido = linhas[selecao] ~= nil and linhas[selecao].titulo or nil
 end
 
 -- ============================================================================
@@ -697,6 +782,7 @@ local function notificar_no_celular(titulo, corpo, segundos)
         return false
     end
     ocupado = segundos + 0.3
+    chamou_s = segundos + 1
     return true
 end
 
@@ -917,30 +1003,54 @@ function Tela.tick(dt, d)
     Idioma.tick(dt)
     preparar(dt)
     registrar_app(dt)
+    local cel = celular_aberto()
+    chamou_s = math.max(0, chamou_s - dt)
+    pedido_s = math.max(0, pedido_s - dt)
     if app_id ~= nil then
         local ok, n = pcall(vise.gameui.phone.app_poll, app_id)
-        abrir_pedido = ok and type(n) == "number" and n > 0
-    end
-    if abrir_pedido and not aberto then
-        d.ao_abrir()
-        if situacao == "pronta" then
-            aberto = true
-            abertura = 0
-            assinatura_tela = nil
-            celular.espera = 0
-            celular.objeto = nil
-            vidro.sem = 0
-            vidro.espera = 0
-            vidro.original = nil
-            vidro.desenhado = false
-            foco_inicial = icone_em_foco()
-            segurar_selecao(true)
-            pcall(vise.gameui.phone.overlay_set, app_id, true, "Rydeme DRIVER")
+        if ok and type(n) == "number" and n > 0 then
+            if situacao ~= "pronta" then
+                d.ao_abrir()
+            elseif aberto and fora_s == 0 then
+                vidro.espera = 0 -- ja esta aberto, mas o jogo pos a tela dele por cima
+            else
+                pedido_s = 3
+            end
+        elseif cel and not cel_antes and not aberto and situacao == "pronta"
+            and (chamou_s > 0 or (d.oferta ~= nil and oferta_vista ~= d.oferta.id))
+        then
+            pedido_s = 3
+            vise.log("rydeme: celular aberto com aviso na tela, abre o app")
         end
     end
-    abrir_pedido = false
-    if aberto and not celular_aberto() then
+    cel_antes = cel
+    -- O aviso e o menu do jogo disputam o celular por um instante: o pedido espera, nao se perde.
+    if pedido_s > 0 and cel and situacao == "pronta" then
         Tela.fechar()
+        pedido_s, chamou_s, fora_s = 0, 0, 0
+        d.ao_abrir()
+        aberto = true
+        abertura = 0
+        assinatura_tela = nil
+        titulo_escolhido, seta_guardada = nil, nil
+        celular.espera = 0
+        celular.objeto = nil
+        vidro.sem = 0
+        vidro.espera = 0
+        vidro.original = nil
+        vidro.desenhado = false
+        segurar_s = 0.5
+        foco_inicial = icone_em_foco()
+        segurar_selecao(true)
+        pcall(vise.gameui.phone.overlay_set, app_id, true, "Rydeme DRIVER")
+    end
+    if aberto then
+        fora_s = if cel then 0 else fora_s + dt
+        if fora_s > 0.25 then
+            Tela.fechar()
+        elseif d.oferta ~= nil then
+            oferta_vista = d.oferta.id
+        end
     end
     if situacao ~= "pronta" then
         return
@@ -953,7 +1063,9 @@ function Tela.tick(dt, d)
             achar_celular()
             celular.espera = if celular.objeto ~= nil then 0.5 else 0.1
         end
-        usar_app(d.linhas(), d.tela(), dt)
+        if cel then
+            usar_app(d.linhas(), d.tela(), dt)
+        end
     end
 
     -- Um desenho dura um quadro do jogo: dois no mesmo quadro sairiam sobrepostos.
@@ -976,8 +1088,8 @@ function Tela.tick(dt, d)
     ver_aparelho()
     local controle = Tela.aparelho() ~= "teclado"
     desenhar_cartoes(dt, d, controle)
-    if aberto then
-        desenhar_app(d.linhas(), dt)
+    if aberto and cel then
+        desenhar_app(d.linhas(), dt, d.online)
     end
     if pecas > pico + 20 then
         pico = pecas

@@ -21,7 +21,7 @@ est = None
 for l in Path("frases.txt").read_text(encoding="utf8").splitlines():
     if l.startswith("["): est = l.strip("[]")
     elif l.strip(): frases[est].append(l)
-TRADUCOES = dict(re.findall(r'(?m)^    \["(.+?)"\] = \{ (.+) \},$', Path("../rydeme_idioma.luau").read_text(encoding="utf8")))
+TRADUCOES = dict(re.findall(r'(?m)^    \["(.+?)"\] = \{ (.+) \},$', Path("../rydeme_idioma.luau").read_text(encoding="utf8").split("local FRASES = {")[1].split("\n}\n")[0]))
 def traduzir(frase, idioma):
     if idioma == "pt" or frase not in TRADUCOES: return frase
     return re.findall(r'"(.*?)"', TRADUCOES[frase])[("en", "es", "fr").index(idioma)]
@@ -47,6 +47,12 @@ def cartao(d, u, k):
 def selecao(d, u, k): rr(d, u(0, 0, 303.5, 91.5), 10, k, outline=ROSA, width=3)
 def compacto(d, u, k): rr(d, u(0, 0, 295.5, 59.5), 7, k, fill=CARTAO)
 def selecao_c(d, u, k): rr(d, u(0, 0, 303.5, 67.5), 10, k, outline=ROSA, width=3)
+def feito(d, u, k):
+    """Circulo de corrida concluida, com o traco do check do Lucide."""
+    d.ellipse(u(0, 0, 75.5, 75.5), fill=(118, 236, 206, 255))
+    p = [(20 + x * 1.5, 20 + y * 1.5) for x, y in ((20, 6), (9, 17), (4, 12))]
+    d.line(u(*[v for q in p for v in q]), fill=FUNDO, width=int(5 * k), joint="curve")
+    for x, y in p: d.ellipse(u(x - 2.5, y - 2.5, x + 2.5, y + 2.5), fill=FUNDO)
 def gerar(idioma):
     atlas = Image.new("RGBA", (L, L), (255, 255, 255, 0))
     itens = []
@@ -61,9 +67,9 @@ def gerar(idioma):
         itens.append((("i", "", p.stem), im, 0))
         if p.stem == "marca": itens.append((("i", "", "marca_vidro"), im, 0))
     for n, w, h, fn in [("cartao", 296, 84, cartao), ("selecao", 304, 92, selecao),
-                        ("compacto", 296, 60, compacto), ("selecao_compacta", 304, 68, selecao_c)]:
+                        ("compacto", 296, 60, compacto), ("selecao_compacta", 304, 68, selecao_c), ("feito", 76, 76, feito)]:
         im = forma(w, h, fn)
-        itens.append((("s", "", n), compensar(im) if n in ("cartao", "selecao", "compacto", "selecao_compacta") else im, 0))
+        itens.append((("s", "", n), compensar(im) if n in ("cartao", "selecao", "compacto", "selecao_compacta", "feito") else im, 0))
     itens.append((("s", "", "branco"), Image.new("RGBA", (8, 8), (255,) * 4), 0))
     itens = [(c, compensar(im) if c[2] == "marca_vidro" else im, a) for c, im, a in itens]
     livres, tab = [(0, 0, L, L)], []

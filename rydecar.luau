@@ -23,6 +23,7 @@ local Perto = require("rydeme_perto")
 local Viatura = require("rydeme_viatura")
 local Memoria = require("rydeme_memoria")
 local Perfil = require("rydeme_perfil")
+local Resumo = require("rydeme_resumo")
 
 -- ============================================================================
 -- Ajustes: pode mudar e salvar com o jogo aberto
@@ -37,6 +38,7 @@ local CONFIG = {
     LIMITE_VIA = 45, -- acima disto (milhas por hora) a via e rodovia e ninguem embarca nem desce
     RAIO_PARADA = 16, -- o quao perto precisa parar do passageiro ou do destino
     DIST_CRIAR = 130, -- o passageiro so aparece quando voce chega perto
+    DIST_ASSALTO = 230, -- o assaltante aparece antes: ainda veste a mascara e pega a bolsa
     RAIO_PEDESTRE = 60, -- ate onde do ponto um pedestre pode ser chamado
 
     -- Preco em dolares
@@ -78,12 +80,18 @@ local CONFIG = {
     TESTE_ASSALTO = "", -- so para testar: com um texto novo, toda oferta e um assalto ate um embarcar; "" desliga
     ESCONDERIJO_MAX = 5000, -- ate onde procurar um esconderijo quando nao ha um na distancia escolhida
     LUGAR_MAX = 1500, -- ate onde procurar uma loja ou um banco de verdade
-    FUGA_MAX = 300, -- depois disto a policia desiste, para a corrida nunca travar
+    BANCO_MAIS = { 5000, 10000, 20000 }, -- sem banco nessa distancia, procura cada vez mais longe
+    VIATURA_NO_LOCAL = 1, -- viaturas do mod paradas perto do assalto; a policia do jogo faz o resto
+    VIATURAS_DO_MOD = false, -- true: usa `viaturas` de cada assalto e manda tambem reforcos na fuga
+    FUGA_MIN = 120, -- despistou antes disto: a policia acha voce mais uma vez, com aviso (0 desliga)
+    ACHAR_S = 10, -- segundos entre o aviso e a policia voltar
+    FUGA_MAX = 720, -- 12 minutos: depois disto a policia desiste, para a corrida nunca travar
     REFORCO_S = 8, -- tempo minimo entre um reforco e outro
     CORRER_MPS = 22, -- acima disto (uns 80 km/h) a bolsa enche durante a fuga
     ESTILO_S = 45, -- segundos correndo para chegar ao maximo
     ESTILO_MAX = 1, -- quanto o preco pode subir (8x vira 16x)
     PERDA_BATIDA = 0.08, -- parte do dinheiro que cai a cada batida
+    MINUTO_BOLSA = 0.1, -- parte do preco que entra na bolsa a cada minuto de fuga (o banco tem a dele: `minuto`)
 }
 
 -- A categoria vem do modelo do carro e decide a tarifa e quem chama.
@@ -150,8 +158,14 @@ local PERFIS = {
         devagar = "Acelera! Eles estão vindo!",
     },
     banco = {
-        nome = "Assalto a banco", icone = "landmark", dica = "Fuga, paga 15x ou mais",
-        preco = 15, prazo = 2, batida = 0.2, atraso = 0.3, gorjeta = 0, assalto = true, estrelas = 4, viaturas = 4, reforcos = 5,
+        nome = "Assalto a banco", icone = "landmark", dica = "Fuga, paga 40x ou mais",
+        preco = 40, minimo = 4000, minuto = 0.2, prazo = 2, batida = 0.2, atraso = 0.3, gorjeta = 0, assalto = true, estrelas = 4, fixas = true, viaturas = 3, reforcos = 4,
+        -- A fuga do banco aperta com o tempo. `juntas`: viaturas na rua ao mesmo tempo; `extras`: reforcos
+        -- alem dos normais; `pausa`: segundos entre um e outro.
+        fases = {
+            { desde = 240, juntas = 4, extras = 4, pausa = 12 },
+            { desde = 480, juntas = 4, extras = 8, pausa = 12 },
+        },
         devagar = "Acelera! Eles estão vindo!",
     },
 }
@@ -218,7 +232,7 @@ end
 local historico = {} -- por modelo de veiculo registrado: { corridas, ganhos }
 local para_avaliar = nil -- passageiro que ainda nao recebeu a sua nota
 local evitar = {} -- quem recebeu 1 ou 2 estrelas nao aparece mais nesta sessao
-local tela_app = "inicio" -- inicio | carro | avaliar | avaliacoes
+local tela_app = "inicio" -- inicio | resumo | carro | avaliar | avaliacoes
 
 Perfil.GUARDAR = 50 -- avaliacoes e corridas guardadas de cada personagem
 
@@ -257,6 +271,7 @@ function Perfil.carregar(dono)
     preferencias.distancia = if DISTANCIAS[distancia] ~= nil then distancia else "todas"
     preferencias.babydriver = Perfil.ler("pref_babydriver") ~= false
     Memoria.carregar()
+    Resumo.carregar()
 end
 Perfil.carregar("jason")
 
@@ -1208,6 +1223,8 @@ corrida = MissionFlow.new("rydecar", {
             guardar_avaliacao(r)
             para_avaliar = r.nome
         end
+        Resumo.guardar(r)
+        tela_app = "resumo" -- com o app aberto, ele ja aparece
         local virou_fiel = false
         if r.sem_avaliacao then
             Memoria.esquecer(r.nome)
@@ -1289,6 +1306,10 @@ local function limpar_corrida(ctx)
         despistar()
     end
     ctx.data.fuga = nil
+    if ctx.data.preparados ~= nil then
+        Fuga.dispensar(ctx.data.preparados)
+        ctx.data.preparados = nil
+    end
     Viatura.soltar()
     for _, pessoa in ipairs({ ctx.data, ctx.data.parceiro }) do
         if pessoa.pedido ~= nil then
@@ -1456,6 +1477,9 @@ end
 local function chamar_assaltante(d, ao_lado)
     d.prontos = (d.prontos or 0) + 1
     local nome, modelo = Fuga.sortear_modelo(d.passageiro.perfil == PERFIS.banco, d.prontos > 1)
+    if d.sorteado ~= nil and d.prontos == 1 then
+        nome, modelo = d.sorteado[1], d.sorteado[2]
+    end
     vise.log("rydecar: chamando assaltante " .. nome)
     pedir_criacao(d, modelo, ao_lado)
 end
@@ -1499,7 +1523,7 @@ local GIROS = { 0, 0.5, -0.5, 1, -1, 1.5, -1.5 }
 
 local function viaturas_no_local(d, dt)
     local b = d.busca
-    local quer = d.passageiro.perfil.viaturas
+    local quer = if CONFIG.VIATURAS_DO_MOD then d.passageiro.perfil.viaturas else CONFIG.VIATURA_NO_LOCAL
     d.vagas_s = (d.vagas_s or 0) - dt
     if d.vagas_s > 0 or (d.viaturas ~= nil and #d.viaturas >= quer) then
         return
@@ -1543,42 +1567,65 @@ local function viaturas_no_local(d, dt)
     vise.log(string.format("rydecar: viaturas no local: %d de %d", #vagas, quer))
 end
 
--- Enquanto ha estrelas, a viatura que ficou para tras da lugar a outra, adiante na rua em que
--- voce vai. Sem estrelas nao vem nenhuma: quem despistou, despistou.
-local function chamar_reforco(d, carro, dt)
-    local perfil = d.passageiro.perfil
-    d.reforco_s = (d.reforco_s or 0) + dt
-    if d.reforco_s < CONFIG.REFORCO_S then
-        return
-    end
-    d.reforco_s = CONFIG.REFORCO_S - 1 -- confere de novo em um segundo
+-- Uma rua adiante de voce, fora da vista -> x, y, z e a direcao em que voce vai (ou nil).
+function Viatura.vaga(carro, ax, ay)
     local x, y, z = posicao(carro)
-    local ax, ay = d.rastro_x, d.rastro_y
-    d.rastro_x, d.rastro_y = x, y
-    -- As que nao couberam no local, porque voce ja estava perto, viram reforco.
-    local limite = perfil.reforcos + perfil.viaturas - #(d.viaturas or {})
-    if x == nil or ax == nil or nivel_procurado() == 0 or Viatura.quantas() >= perfil.viaturas
-        or (d.reforcos or 0) >= limite or WorldNav.dist2d(x, y, ax, ay) < 5
-    then
-        return
+    if x == nil or ax == nil or WorldNav.dist2d(x, y, ax, ay) < 5 then
+        return nil
     end
     local rumo = math.atan2(y - ay, x - ax)
     local metros = limitar(160 + velocidade(carro) * 4, 180, 320)
     for _, giro in ipairs({ 0, 0.4, -0.4, 0.8, -0.8 }) do
         local rx, ry, rz = rua_proxima(x + math.cos(rumo + giro) * metros, y + math.sin(rumo + giro) * metros, z)
         if rx ~= nil and math.abs(rz - z) < 20 and WorldNav.dist2d(rx, ry, x, y) > 150 then
-            d.reforcos = (d.reforcos or 0) + 1
-            d.reforco_s = 0
-            Viatura.chamar(rx, ry, rz, WorldNav.heading_between(rx, ry, x, y), true)
-            vise.log(string.format("rydecar: reforco %d de %d, a %.0f m", d.reforcos, limite, WorldNav.dist2d(rx, ry, x, y)))
-            return
+            return rx, ry, rz, WorldNav.heading_between(ax, ay, x, y)
         end
+    end
+    return nil
+end
+
+-- Enquanto ha estrelas, a viatura que ficou para tras da lugar a outra, adiante na rua em que
+-- voce vai. Sem estrelas nao vem nenhuma: quem despistou, despistou.
+local function chamar_reforco(d, carro, dt)
+    if not CONFIG.VIATURAS_DO_MOD then
+        return
+    end
+    local perfil = d.passageiro.perfil
+    local fase = { juntas = perfil.viaturas, extras = 0, pausa = CONFIG.REFORCO_S }
+    for _, f in ipairs(perfil.fases or {}) do
+        if d.fuga_s >= f.desde then
+            fase = f
+        end
+    end
+    d.reforco_s = (d.reforco_s or 0) + dt
+    if d.reforco_s < fase.pausa then
+        return
+    end
+    d.reforco_s = fase.pausa - 1 -- confere de novo em um segundo
+    local x, y = posicao(carro)
+    local ax, ay = d.rastro_x, d.rastro_y
+    d.rastro_x, d.rastro_y = x, y
+    -- As que nao couberam no local, porque voce ja estava perto, viram reforco.
+    local limite = perfil.reforcos + perfil.viaturas - #(d.viaturas or {}) + fase.extras
+    if nivel_procurado() == 0 or Viatura.quantas() >= fase.juntas or (d.reforcos or 0) >= limite then
+        return
+    end
+    local rx, ry, rz = Viatura.vaga(carro, ax, ay)
+    if rx ~= nil then
+        d.reforcos = (d.reforcos or 0) + 1
+        d.reforco_s = 0
+        Viatura.chamar(rx, ry, rz, WorldNav.heading_between(rx, ry, x, y), true)
+        vise.log(string.format("rydecar: reforco %d de %d, a %.0f m", d.reforcos, limite, WorldNav.dist2d(rx, ry, x, y)))
     end
 end
 
 -- Babydriver: carro de quatro portas leva dois assaltantes, de duas portas so um.
 -- Cuida tambem da arma e da mascara de cada um.
 local function cuidar_dos_assaltantes(d, dt, etapa)
+    if d.preparados == nil and d.ped == nil and etapa == "busca" then
+        d.preparados = Fuga.preparar(d.passageiro.perfil == PERFIS.banco)
+        d.sorteado = d.preparados.pessoas[1]
+    end
     if etapa == "busca" or etapa == "embarque" then
         viaturas_no_local(d, dt)
     end
@@ -1589,7 +1636,7 @@ local function cuidar_dos_assaltantes(d, dt, etapa)
         d.dupla = quatro_portas(d.carro) and #bancos_livres(d.carro) >= 2
         vise.log("rydecar: assaltantes: " .. (if d.dupla then "2" else "1"))
         if d.dupla then
-            d.parceiro = { passageiro = d.passageiro, busca = d.busca, procurando_s = 0 }
+            d.parceiro = { sorteado = d.preparados ~= nil and d.preparados.pessoas[2] or nil, passageiro = d.passageiro, busca = d.busca, procurando_s = 0 }
         end
     end
     local p = d.parceiro
@@ -1614,6 +1661,11 @@ local function cuidar_dos_assaltantes(d, dt, etapa)
         end
         if pessoa.kit ~= nil then
             Fuga.tick(pessoa.kit, dt)
+            pessoa.arrumando_s = (pessoa.arrumando_s or 0) + dt
+            if not pessoa.arrumado and Fuga.pronto(pessoa.kit) then
+                pessoa.arrumado = true
+                vise.log(string.format("rydecar: assaltante arrumado %.1f s depois de surgir (%s)", pessoa.arrumando_s, etapa))
+            end
         end
     end
 end
@@ -1711,7 +1763,8 @@ corrida:state("busca", {
             limpar_corrida(ctx)
         end)
         ctx:guard_player_death(true, "Você morreu", 1000)
-        ctx:timeout(CONFIG.LIMITE_BUSCA * 1000, "O passageiro cansou de esperar")
+        ctx:timeout(math.max(CONFIG.LIMITE_BUSCA, (ctx.data.busca_m or 0) / 10) * 1000, -- banco longe: mais tempo para chegar
+            "O passageiro cansou de esperar")
         marcar(ctx.data.busca)
         tela.objetivo = "Encoste no ponto marcado"
     end,
@@ -1729,7 +1782,7 @@ corrida:state("busca", {
         tela.objetivo = "Encoste no ponto marcado"
         tela.direita = distancia_texto(dist)
 
-        if d.ped == nil and dist < CONFIG.DIST_CRIAR then
+        if d.ped == nil and dist < (if d.passageiro.perfil.assalto then CONFIG.DIST_ASSALTO else CONFIG.DIST_CRIAR) then
             providenciar_passageiro(d, dt_ms / 1000)
             if parou then
                 tela.objetivo = "Espere, o passageiro está a caminho"
@@ -2009,9 +2062,10 @@ local function reagir(d, carro, dist, resta, dt)
     end
 end
 
--- Babydriver: o dinheiro sobe quando voce corre e cai quando voce bate.
+-- Babydriver: o dinheiro sobe quando voce corre, a cada minuto de fuga, e cai quando voce bate.
 local function mexer_na_mochila(d, valor)
-    d.mochila = limitar(d.mochila + valor, d.preco_base * 0.5, d.preco_base * (1 + CONFIG.ESTILO_MAX))
+    local teto = 1 + CONFIG.ESTILO_MAX + (d.minutos or 0) * (d.passageiro.perfil.minuto or CONFIG.MINUTO_BOLSA)
+    d.mochila = limitar(d.mochila + valor, d.preco_base * 0.5, d.preco_base * teto)
     d.preco = math.floor(d.mochila + 0.5)
 end
 
@@ -2046,11 +2100,19 @@ local function fugir(d, carro, dt)
         if velocidade(carro) > CONFIG.CORRER_MPS and velocidade(carro) < 200 then
             mexer_na_mochila(d, d.preco_base * CONFIG.ESTILO_MAX * dt / CONFIG.ESTILO_S)
         end
+        if d.fuga_s // 60 > (d.minutos or 0) then
+            d.minutos = d.fuga_s // 60
+            mexer_na_mochila(d, d.preco_base * (perfil.minuto or CONFIG.MINUTO_BOLSA))
+            vise.log(string.format("rydecar: %d min de fuga, bolsa em $%d", d.minutos, d.preco))
+        end
         chamar_reforco(d, carro, dt)
         -- Policial morto faz o jogo subir as estrelas: volta para as do assalto.
         d.teto_s = (d.teto_s or 0) + dt
-        if d.teto_s > 1 and nivel_procurado() > perfil.estrelas then
+        -- O banco (`fixas`) tambem sobe de volta se o jogo baixar. Zero e despiste: ai ninguem mexe.
+        local nivel = nivel_procurado()
+        if d.teto_s > 1 and (nivel > perfil.estrelas or perfil.fixas and nivel > 0 and nivel < perfil.estrelas) then
             d.teto_s = 0
+            vise.log(string.format("rydecar: estrelas de %d para %d", nivel, perfil.estrelas))
             chamar("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", chamar("PLAYER::PLAYER_PED_ID", "->h"), perfil.estrelas)
         end
         d.limpo_s = if nivel_procurado() == 0 then d.limpo_s + dt else 0
@@ -2058,11 +2120,23 @@ local function fugir(d, carro, dt)
             despistar()
             d.limpo_s = 9
         end
+        -- Despistou cedo demais: a policia volta uma unica vez, e nunca sem avisar.
+        if d.limpo_s > 2 and d.fuga_nossa and d.volta_s == nil and d.fuga_s < CONFIG.FUGA_MIN then
+            d.volta_s = CONFIG.ACHAR_S
+            avisar("Ela te acha em alguns segundos. Corra!", 7, { titulo = "A polícia ainda procura você", icone = "siren" })
+        end
+        if d.volta_s ~= nil and d.volta_s > 0 then
+            d.volta_s = if d.limpo_s > 0 then d.volta_s - dt else 0
+            if d.volta_s <= 0 and d.limpo_s > 0 then
+                chamar("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", chamar("PLAYER::PLAYER_PED_ID", "->h"), perfil.estrelas)
+                vise.log(string.format("rydecar: a policia achou voce de novo, aos %.0f s de fuga", d.fuga_s))
+            end
+            d.limpo_s = 0
+        end
         if d.limpo_s > 2 then
             vise.log(string.format("rydecar: fuga de %.0f s", d.fuga_s))
             d.fuga = "fim"
             Viatura.soltar()
-            reclamar(d, "Despistou! Vamos para o esconderijo.")
         end
     end
     return d.fuga == "pedida" or d.fuga == "ativa"
@@ -2163,8 +2237,12 @@ corrida:state("viagem", {
     on_enter = function(ctx)
         local d = ctx.data
         segurar_motorista(d, false)
-        marcar(d.destino)
         local assalto = d.passageiro.perfil.assalto
+        if assalto then
+            blips:cleanup() -- o esconderijo so aparece depois de despistar
+        else
+            marcar(d.destino)
+        end
         d.preco_base = d.preco
         d.mochila = d.preco
         d.viagem_s = 0
@@ -2187,8 +2265,8 @@ corrida:state("viagem", {
                 elseif assalto then "Assaltante a bordo"
                 else "Passageiro a bordo",
             icone = "user",
-            detalhe = d.destino.lugar or "Distância até o destino",
-            detalhe_direita = distancia_texto(d.viagem_m),
+            detalhe = if assalto then "O esconderijo aparece depois" else d.destino.lugar or "Distância até o destino",
+            detalhe_direita = if assalto then nil else distancia_texto(d.viagem_m),
         })
         d.total_m = d.viagem_m
         d.nota = 5
@@ -2236,12 +2314,15 @@ corrida:state("viagem", {
         if dist == nil then
             return
         end
-        if alvo.provisorio ~= nil then
+        if perfil.assalto and not d.revelado then
+            -- ainda sem marca no mapa
+        elseif alvo.provisorio ~= nil then
             acertar_rua(alvo, dist)
         else
             encostar_perto(alvo, dist)
         end
         local dt = dt_ms / 1000
+        d.tempo_s = (d.tempo_s or 0) + dt
         cuidar_do_radio(d, dt)
         -- Repete, caso o jogo tire a protecao, e deixa a vida no registro.
         d.vida_s = (d.vida_s or 0) - dt
@@ -2259,6 +2340,24 @@ corrida:state("viagem", {
             end
         end
         local fugindo = perfil.assalto and fugir(d, carro, dt)
+        if perfil.assalto and not d.revelado then
+            if d.fuga == "fim" then
+                d.revelado = true
+                marcar(alvo)
+                -- A fuga pode ter levado voce para longe: o prazo conta daqui.
+                d.total_m = dist
+                d.prazo = math.max(d.prazo, ctx:elapsed_ms() / 1000 + tempo_esperado(dist) * perfil.prazo)
+                avisar("Despistou! Vamos para o esconderijo.", 7, {
+                    titulo = "Esconderijo revelado",
+                    icone = "flag",
+                    detalhe = alvo.lugar or "Distância até o destino",
+                    detalhe_direita = distancia_texto(dist),
+                })
+                vise.log("rydecar: esconderijo revelado")
+            else
+                fugindo = true
+            end
+        end
         if caiu_da_moto(ctx, d, carro, dt) then
             if perfil.assalto and corrida:is_running() then
                 Fuga.atirar({ d.kit }, carro, dt, false) -- a pe, so pensa em voltar para a moto
@@ -2276,6 +2375,10 @@ corrida:state("viagem", {
             if Fuga.atirar(kits, carro, dt, nivel_procurado() > 0) and not d.avisou_tiro then
                 d.avisou_tiro = falar(d, "Colaram! Segura firme que eu atiro!") -- uma vez por corrida
             end
+            d.menos_uma_s = (d.menos_uma_s or 0) - dt
+            if Viatura.sairam() > 0 and d.fuga == "ativa" and d.menos_uma_s <= 0 and falar(d, "Menos uma viatura na cola!") then
+                d.menos_uma_s = 60
+            end
         end
         local resta = d.prazo - ctx:elapsed_ms() / 1000
         d.dist = dist
@@ -2286,15 +2389,6 @@ corrida:state("viagem", {
             tela.canto = nil
             tela.direita = if perfil.assalto then "$" .. d.preco else distancia_texto(dist)
             if perfil.assalto then
-                -- Chegar com a policia atras nao vale: o assaltante avisa, e de novo se voce ficar ali.
-                d.alerta_s = math.max(0, (d.alerta_s or 0) - dt)
-                if dist > 200 then
-                    d.alerta_s = 0
-                elseif dist < 60 and d.alerta_s <= 0 then
-                    d.alerta_s = 30
-                    reclamar(d, "Aqui não! Despista a polícia antes!")
-                    vise.log("rydecar: chegou ao esconderijo com a policia atras")
-                end
                 reagir(d, carro, dist, math.max(resta, 30), dt)
             end
             return
@@ -2362,6 +2456,8 @@ corrida:state("desembarque", {
                 perfil = d.passageiro.perfil,
                 nota_dele = d.passageiro.nota,
                 modelo = d.modelo,
+                metros = d.viagem_m,
+                segundos = d.tempo_s,
             })
             return
         end
@@ -2374,7 +2470,8 @@ corrida:state("desembarque", {
         for _, ped in ipairs(pessoas) do
             local porta = d.destino.porta
             if porta ~= nil then
-                Fuga.entrar(ped, porta.x, porta.y, porta.z, if d.passageiro.perfil.assalto then 2 else 1)
+                local kit = if d.parceiro ~= nil and d.parceiro.ped == ped then d.parceiro.kit else d.kit
+                Fuga.entrar(ped, porta.x, porta.y, porta.z, if d.passageiro.perfil.assalto then 2 else 1, kit)
             else
                 NpcDirector.set_ambient_wander(ped)
             end
@@ -2395,8 +2492,17 @@ local function criar_oferta(carro)
     local faixa = DISTANCIAS[preferencias.distancia]
     local busca, destino = nil, nil
     if perfil.assalto then
-        -- So existe assalto em lugar de verdade: sem banco por perto, uma loja; sem loja, outro passageiro.
-        busca = perfil == PERFIS.banco and sortear_lugar("banco", x, y, CONFIG.LUGAR_MAX) or nil
+        -- So existe assalto em lugar de verdade: sem banco no mapa, uma loja; sem loja, outro passageiro.
+        if perfil == PERFIS.banco then
+            busca = sortear_lugar("banco", x, y, CONFIG.LUGAR_MAX)
+            for _, maximo in ipairs(CONFIG.BANCO_MAIS) do
+                if busca ~= nil then
+                    break
+                end
+                busca = sortear_lugar("banco", x, y, maximo)
+                vise.log(string.format("rydecar: banco ate %d m: %s", maximo, if busca ~= nil then "achou" else "nenhum"))
+            end
+        end
         if busca == nil then
             busca = sortear_lugar("loja", x, y, if testando_assalto() then 4000 else CONFIG.LUGAR_MAX)
             perfil = PERFIS.loja
@@ -2444,6 +2550,7 @@ local function criar_oferta(carro)
     end
     local passageiro = novo_passageiro(perfil)
     local preco = calcular_preco(viagem_m, busca_m, categoria, perfil) * vezes * (1 + nivel_atual().bonus)
+    preco = math.max(preco, perfil.minimo or 0)
     if passageiro.conhecido ~= nil then
         preco *= passageiro.conhecido.preco
     end
@@ -2587,11 +2694,18 @@ end
 
 local function linhas_oferta(d)
     return {
+        compacto = true,
+        destaque = {
+            titulo = "Nova corrida",
+            valor = d.preco,
+            barra = d.resta / CONFIG.DURACAO_OFERTA,
+            cor = if d.resta < 6 then Tela.ROSA else nil,
+        },
         {
             icone = "circle-check",
             titulo = "Aceitar corrida",
             esquerda = "Expira em",
-            direita = string.format("%d s", math.ceil(d.resta)),
+            detalhe = string.format("%d s", math.ceil(d.resta)),
             acao = function()
                 -- A oferta pode abrir bem na hora de um toque em outra tela: esse nao conta.
                 if d.resta <= CONFIG.DURACAO_OFERTA - 0.6 then
@@ -2602,7 +2716,7 @@ local function linhas_oferta(d)
         { icone = "x", titulo = "Recusar corrida", esquerda = "Aguardar a próxima", acao = recusar_oferta },
         {
             icone = d.passageiro.perfil.icone,
-            titulo = nome_com_perfil(d.passageiro),
+            titulo = d.passageiro.nome,
             esquerda = if d.destino.cidade ~= nil then Idioma.t("Até %s", d.destino.cidade) elseif d.passageiro.conhecido ~= nil then d.passageiro.conhecido.selo elseif d.destino.passeio ~= nil and d.passageiro.perfil == PERFIS.comum then Idioma.t("Até %s", sem_bairro(d.destino.lugar)) else d.passageiro.perfil.dica,
             direita = string.format("%.1f", d.passageiro.nota),
         },
@@ -2630,11 +2744,22 @@ local SITUACAO = {
 }
 
 local function linhas_corrida(d, etapa)
+    local barra = nil
+    if etapa == "viagem" and d.dist ~= nil and not d.fugindo then
+        barra = 1 - d.dist / math.max(d.total_m, 1)
+    end
     local linhas = {
+        compacto = true,
+        rola = true, -- a seta passa por todas as linhas; so a de cancelar faz algo
+        destaque = {
+            titulo = if d.fugindo then "Despiste a polícia" else SITUACAO[etapa] or "",
+            valor = d.preco,
+            barra = barra,
+        },
         {
             icone = d.passageiro.perfil.icone,
-            titulo = nome_com_perfil(d.passageiro),
-            esquerda = SITUACAO[etapa] or "",
+            titulo = d.passageiro.nome,
+            esquerda = d.passageiro.perfil.nome or "Viagem normal",
             direita = string.format("%.1f", d.passageiro.nota),
         },
     }
@@ -2646,7 +2771,7 @@ local function linhas_corrida(d, etapa)
                 then "Despiste a polícia"
                 elseif d.destino.lugar ~= nil then sem_bairro(d.destino.lugar)
                 else "Distância até o destino",
-            direita = distancia_texto(d.dist),
+            direita = if d.fugindo then nil else distancia_texto(d.dist),
         })
         table.insert(linhas, {
             icone = "clock",
@@ -2943,6 +3068,16 @@ local function linhas_inicio()
         })
     end
 
+    if Resumo.ultima ~= nil then
+        table.insert(linhas, {
+            icone = "route",
+            titulo = "Última corrida",
+            esquerda = Resumo.ultima.nome,
+            direita = "$" .. Resumo.ultima.total,
+            acao = ir_para("resumo"),
+        })
+    end
+
     if modelo_registrado == nil then
         table.insert(linhas, {
             icone = "car",
@@ -2996,7 +3131,7 @@ end
 local function nome_da_tela()
     if corrida_ativa() then
         return corrida:current_state()
-    elseif tela_app == "avaliar" and para_avaliar == nil then
+    elseif (tela_app == "avaliar" and para_avaliar == nil) or (tela_app == "resumo" and Resumo.ultima == nil) then
         tela_app = "inicio"
     end
     return tela_app
@@ -3010,6 +3145,14 @@ local function linhas_do_app()
         return linhas_corrida(dados_corrida, nome)
     elseif nome == "avaliar" then
         return linhas_avaliar()
+    elseif nome == "resumo" then
+        return Resumo.linhas({
+            ganhos = ganhos,
+            avaliar = if para_avaliar ~= nil then ir_para("avaliar") else nil,
+            ver_ganhos = ir_para("ganhos"),
+            voltar = ir_para("inicio"),
+            distancia = distancia_texto,
+        })
     elseif nome == "carro" then
         return linhas_carro()
     elseif nome == "avaliacoes" then
@@ -3027,7 +3170,7 @@ local function linhas_do_app()
 end
 
 local function ao_abrir()
-    tela_app = "inicio"
+    tela_app = if Resumo.novo then "resumo" else "inicio"
     -- Sem imagens, o app ainda serve para entrar e sair do trabalho.
     if not Tela.pronta() and not corrida_ativa() then
         if online then
@@ -3241,6 +3384,7 @@ vise.on_tick(function(dt)
     local t1 = vise.perf.now_ms()
     Tela.marcar_icone(para_avaliar ~= nil or cartao_da_oferta() ~= nil)
     Tela.tick(dt, {
+        online = online,
         oferta = cartao_da_oferta(),
         corrida = cartao_da_corrida(),
         tela = nome_da_tela,
@@ -3253,6 +3397,7 @@ end)
 
 vise.on_unload(function(motivo)
     Viatura.soltar()
+    Fuga.fechar_jogo()
     if motivo ~= "shutdown" then
         Voz.encerrar()
         local kits = {}

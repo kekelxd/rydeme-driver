@@ -51,7 +51,15 @@ Assalto a loja
 Assalto a banco
 Clientes fiéis
 Ninguém ainda
+Última corrida
+Esconderijo revelado
+Despiste a polícia
+Passageiro te esperando
+Passageiro entrando
+Passageiro descendo
 [linha]
+Pagamento recebido
+Avaliar
 Despiste a polícia
 Econômico
 Conforto
@@ -157,13 +165,14 @@ Guarde o celular e abra de novo
 Ver últimas corridas
 Escolher suas corridas
 Fuga, paga 8x ou mais
-Fuga, paga 15x ou mais
+Fuga, paga 40x ou mais
 Fugas, 8x ou mais
 Corra para encher
 Aceitar
 Recusar
 Tamanho das viagens
 [mini]
+Online
 Rydeme DRIVER
 Aceitar
 Recusar

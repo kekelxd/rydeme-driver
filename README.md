@@ -70,7 +70,7 @@ Testou em outro port? Conte em Issues, com o `vise.log`. Antes de enviar, apague
 1. Entre em um carro ou em uma moto, abra o celular e escolha **Rydeme DRIVER**.
 2. Escolha **Ficar online**. Quando a oferta aparecer, aceite ou recuse.
 3. Pare no ponto marcado, espere o passageiro entrar e siga até o destino.
-4. Depois da corrida, abra o app para avaliar o passageiro.
+4. Depois da corrida, abra o app: o resumo aparece primeiro, com o valor, a gorjeta e o comentário, e dali você avalia o passageiro. Ele continua em **Última corrida**.
 
 | Onde | Controle | Teclado |
 |---|---|---|
@@ -109,7 +109,7 @@ Na moto vai um passageiro só, inclusive nos assaltos. Se ele cair, pare por per
 | Tranquilo | viagem suave | reclama acima de 90 km/h; batida pesa mais; prazo folgado |
 | VIP | conforto | paga 60% a mais; reclama acima de 119 km/h; batida pesa o dobro |
 
-Na fuga o prazo para. Se ela passar de 5 minutos, ou se a corrida acabar antes, o mod retira as estrelas que criou.
+Na fuga o prazo para. Se ela passar de 12 minutos, ou se a corrida acabar antes, o mod retira as estrelas que criou.
 
 ### Passageiros que lembram de você
 
@@ -142,6 +142,7 @@ Ao entrar, o passageiro (ou o assaltante) cumprimenta e o Jason ou a Lucia respo
 ## Notificações
 
 Os avisos saem na notificação do próprio celular do jogo, com o ícone do app, quando ele está guardado.
+Se você abrir o celular (seta para cima) enquanto um aviso está na tela, ou com uma oferta esperando, o app abre direto.
 A oferta fica só ali, com um lembrete aos 10 segundos. Durante a corrida, uma notificação sai a cada
 etapa, perto da chegada e uma vez por minuto, com distância e prazo. Para ver ao vivo, abra o app. Se o jogo recusar a notificação, o cartão assume. Para usar só os cartões: `NOTIFICACAO_DO_CELULAR = false` em `rydeme_tela.luau`.
 
@@ -188,23 +189,25 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 
 ## Modo Babydriver
 
-- **Assalto a loja**: paga 8x, três estrelas. **Assalto a banco**: paga 15x, quatro estrelas, só a partir do nível Prata.
-- O ponto de encontro é em frente a uma loja ou um banco de verdade do mapa, até 1,5 km de você (`LUGAR_MAX`). Sem nenhum por perto, vem outro passageiro.
+- **Assalto a loja**: paga 8x, três estrelas. **Assalto a banco**: paga 40x, com mínimo de $4.000 (`minimo`, em `PERFIS`), quatro estrelas, só a partir do nível Prata.
+- O ponto de encontro é em frente a uma loja ou um banco de verdade do mapa, até 1,5 km de você (`LUGAR_MAX`). Se não houver banco nessa distância, a busca aumenta para 5, 10 e 20 km (`BANCO_MAIS`). Sem loja por perto, vem outro passageiro.
 - Carro de quatro portas leva dois assaltantes; de duas portas, um só. Se o segundo não conseguir entrar, a corrida segue com um.
-- São personagens de crime do próprio jogo, sorteados sem repetir os últimos (`MODELOS`, em `rydeme_fuga.luau`): 12 para loja e 6 para banco. Vão sempre de máscara e só entram no carro depois de mascarados (até 10 segundos). Se o jogo não criar o sorteado, vem o que sempre funcionou.
-- Atiram do carro com pistola. No banco também levam uma submetralhadora, que só aparece fora do carro: o jogo não deixa usá-la sentado.
-- Quem decide quando você despistou é o próprio jogo: as estrelas não voltam depois. O assalto a loja fica em 3 e o de banco em 4, mesmo se um policial cair (`estrelas`, em `PERFIS`).
-- Viaturas com dois policiais cada ficam paradas perto do local, metade atrás e metade adiante no caminho: duas na loja e quatro no banco (`viaturas`, em `PERFIS`). Elas perseguem assim que a fuga começa. Enquanto houver estrelas, a que ficar para trás dá lugar a um reforço adiante, até 3 na loja e 5 no banco (`reforcos`) (`rydeme_viatura.luau`). Se o jogo cair enquanto elas são criadas, o mod as desliga na próxima vez; para tentar de novo, troque `VERSAO` nesse arquivo.
+- São personagens de crime do próprio jogo, sorteados sem repetir os últimos (`MODELOS`, em `rydeme_fuga.luau`): 12 para loja e 6 para banco. Vão sempre de máscara, com a bolsa de dinheiro nas costas, e só entram no carro depois de prontos (até 10 segundos). Se o jogo não criar o sorteado, vem o que sempre funcionou.
+- Na loja, atiram do carro com pistola. No banco usam a Wortham W-10, uma metralhadora curta. Se em 3 segundos ela não atirar de dentro do carro, eles trocam para a pistola.
+- Quem decide quando você despistou é o próprio jogo. Se for antes de 2 minutos (`FUGA_MIN`), a polícia acha você mais uma vez, 10 segundos depois de um aviso na tela. Na segunda vez, ou depois dos 2 minutos, as estrelas não voltam. O assalto a loja fica no máximo em 3, mesmo se um policial cair. O de banco fica sempre em 4, até você despistar (`estrelas` e `fixas`, em `PERFIS`).
+- Uma viatura do mod, com dois policiais, espera perto do local (`VIATURA_NO_LOCAL`) e persegue assim que a fuga começa. O resto da perseguição é da polícia do próprio jogo. Para o mod pôr mais viaturas e mandar reforços, troque `VIATURAS_DO_MOD` para `true`, no começo de `rydecar.luau`.
 - Nenhuma viatura é criada a menos de 120 m de você (`LONGE_DE_VOCE`, em `rydeme_viatura.luau`).
 - Os assaltantes têm vida infinita do momento em que aparecem até a corrida acabar. O motorista e os outros passageiros têm a vida normal.
 - Se mesmo assim o jogo der o passageiro como morto: quem morre no caminho encerra a corrida, sem pagamento nem avaliação. Se morrer logo depois de descer, a corrida é paga, mas ele não avalia e a sua média não muda.
-- A pontaria do assaltante é `PONTARIA`, em `rydeme_fuga.luau` (85 de 100).
+- A bolsa some quando eles sentam, para não atrapalhar os tiros, e volta às costas quando descem no esconderijo (`rydeme_bolsa.luau`). Se o jogo recusar, a corrida segue sem ela.
+- Eles alternam a mira: 7 segundos na viatura e 2,5 em quem está dentro dela (`VIATURA_S` e `POLICIAL_S`). A pontaria é 85 de 100 na viatura (`PONTARIA`) e 40 na pessoa (`NO_POLICIAL`), em `rydeme_fuga.luau`. A munição não acaba.
 - Policial a menos de 45 m do carro durante a fuga leva tiro dos assaltantes (`PERTO`, `PONTARIA`). A frase de aviso sai uma vez por corrida, quando os tiros começam. Se o jogo ignorar a ordem de atirar, os disparos saem pelo próprio mod. Se um deles cair, a corrida segue com o outro.
 - Todo passageiro contorna o carro até a porta certa. Se ela estiver sem acesso, vai direto para o banco; ninguém tira você do volante para passar.
 - A polícia vem atrás logo depois do embarque e, depois dos cumprimentos, o rádio do carro liga na estação que já estava; se estiver desligado, sintoniza uma. Depois disso você pode trocar ou desligar.
 - Para testar: mude o texto de `TESTE_ASSALTO` em `CONFIG` e toda oferta vira assalto a loja até um embarcar.
-- Acima de 80 km/h na fuga o dinheiro da bolsa sobe (8x vira até 16x; 15x vira até 30x), com 45 segundos correndo. Cada batida tira 8%.
-- Primeiro despiste a polícia, depois leve a dupla ao esconderijo. Se você chegar lá ainda perseguido, o assaltante avisa por mensagem e ninguém desce. O esconderijo é um depósito, garagem, motel ou casa do mapa. Eles descem e correm para lá. Depois de 5 minutos a perseguição acaba sozinha.
+- Acima de 80 km/h na fuga o dinheiro da bolsa sobe (8x vira até 16x; 40x vira até 80x), com 45 segundos correndo. Cada minuto de fuga soma mais 10% do preço na loja (`MINUTO_BOLSA`) e 20% no banco (`minuto`). Cada batida tira 8%.
+- Os policiais que o mod encontra atiram com pontaria 25 de 100 (`PONTARIA`, em `rydeme_viatura.luau`).
+- Primeiro despiste a polícia, depois leve a dupla ao esconderijo. O nome, a distância e a rota do esconderijo só aparecem depois que você despista. Ele é um depósito, garagem, motel ou casa do mapa. Eles descem e correm para lá. Depois de 12 minutos (`FUGA_MAX`) a perseguição acaba sozinha.
 
 ## Aceitar a oferta sem abrir o celular
 
@@ -215,8 +218,9 @@ A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corri
 ## Limites conhecidos
 
 - Listar as pessoas por perto pode dar uma travada de uns 50 ms. Acontece uma vez na corrida comum e algumas vezes em uma fuga longa.
+- A volta da polícia quando você despista cedo e a bolsa reaparecendo no esconderijo ainda não foram confirmadas no jogo.
 - O suporte a moto é novo. Cair da moto e subir de novo ainda não foi confirmado no jogo.
-- Algumas partes usam funções do jogo que poucos mods testaram. Se o jogo cair na primeira vez que uma delas rodar, o mod a desliga na próxima vez.
+- Algumas partes usam funções do jogo que poucos mods testaram. Se o jogo cair duas vezes seguidas enquanto uma delas roda, o mod a desliga.
 - Confirmado no jogo: despedida com voz, perfis separados, app no celular do Jason e da Lucia, listas que rolam, passageiros com memória, viagens longas e corridas com a Lucia.
 
 ## Licença e créditos

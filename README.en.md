@@ -18,7 +18,7 @@ Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second a
 - **Riders who remember you:** people come back, comment on their last trip and can become loyal customers.
 - **Long trips:** now and then someone wants to go to another city and pays 4x the fare.
 - **Separate Jason and Lucia:** each has their own vehicle, earnings, rating and reviews.
-- **Babydriver mode:** drive masked robbers away from a store or a bank, lose the police, then reach the hideout.
+- **Babydriver mode:** drive masked robbers with a money bag away from a store or a bank while they shoot at the police, lose the cops, then reach the hideout.
 - **Four languages:** English, Portuguese, Spanish and French, following the game's language.
 
 ## Install
@@ -83,6 +83,15 @@ If you try it on another port, please open an issue with your `vise.log`. Remove
 3. Honk to accept an offer, stop at the marker and wait for your rider to get in.
 4. Drive to the destination. Robberies pay more, but you must lose the police before going to the hideout.
 
+## Babydriver mode
+
+- Store robberies stay at three stars or fewer. Bank robberies always stay at four, and only show up from the Silver level.
+- Stores pay 8x the regular fare. Banks pay 40x, never less than $4,000.
+- One police car from the mod waits near the spot; the rest of the chase is the game's own police.
+- Lose the cops in under 2 minutes and they find you once more, 10 seconds after a warning. After 12 minutes the chase ends by itself.
+- The bag gains money when you drive fast and for every minute of the chase, and loses some when you crash.
+- If there is no bank nearby, the search grows to 5, 10 and 20 km.
+
 ## Riders who remember you
 
 The mod keeps the last 20 people who rode with you, except robbers. Up to one in four rides is with someone you know, and the last trip changes the next one:
@@ -106,10 +115,11 @@ Riders greet the driver when they get in and say goodbye when they get out, usin
 
 ## Known limits
 
-- Confirmed in game: spoken goodbyes, separate profiles, the app on Jason's and Lucia's phones, scrolling lists, returning riders, long trips and rides with Lucia.
+- Confirmed in game: the money bag, shooting at police cars, spoken goodbyes, separate profiles, the app on Jason's and Lucia's phones, scrolling lists, returning riders, long trips and rides with Lucia.
 - Listing nearby people can cause a hitch of about 50 ms. It happens once on a regular trip and a few times during a long getaway.
+- The police coming back after a quick escape, and the bag reappearing at the hideout, have not been confirmed in game yet.
 - Motorcycle support is new. Falling off and getting back on has not been confirmed in game yet.
-- Some features use game functions that few mods have tried. If the game crashes while one of them is first used, the mod turns that feature off on the next start.
+- Some features use game functions that few mods have tried. If the game crashes twice in a row while one of them is in use, the mod turns that feature off.
 
 Settings, prices and how to rebuild the artwork are described in [README.md](README.md) (Portuguese).
 

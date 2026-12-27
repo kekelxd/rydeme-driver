@@ -4,6 +4,9 @@
 -- e os tiros na policia que encostar no carro.
 
 local Perto = require("rydeme_perto")
+local Bolsa = require("rydeme_bolsa")
+local Carros = require("rydeme_carros")
+local Viatura = require("rydeme_viatura")
 
 local Fuga = {}
 
@@ -12,6 +15,9 @@ Fuga.AJUSTE = {
     PONTARIA = 85, -- de 0 a 100; 100 nunca erra
     PERTO = 45, -- metros: policial mais perto do carro que isto leva tiro
     LONGE = 65, -- e para de levar quando passa disto
+    NO_POLICIAL = 40, -- pontaria quando a mira e a pessoa, e nao a viatura: a troca de tiros dura mais
+    VIATURA_S = 7, -- segundos atirando na lataria da viatura
+    POLICIAL_S = 2.5, -- e depois em quem esta dentro dela
 }
 
 -- Modelos do proprio jogo que participam de assaltos e crimes de rua. O primeiro de cada lista
@@ -62,8 +68,30 @@ function Fuga.sortear_modelo(banco, reserva)
     return m[1], m[2]
 end
 
+-- Corrida aceita: sorteia os dois e ja manda o jogo carregar, para eles surgirem prontos.
+function Fuga.preparar(banco)
+    local p = { modelos = { Bolsa.MODELO }, pessoas = {} }
+    for _ = 1, 2 do
+        local nome, modelo = Fuga.sortear_modelo(banco)
+        table.insert(p.pessoas, { nome, modelo })
+        table.insert(p.modelos, modelo)
+    end
+    for _, modelo in ipairs(p.modelos) do
+        pcall(vise.native.call, "STREAMING::REQUEST_MODEL", "u64->", modelo)
+    end
+    return p
+end
+
+function Fuga.dispensar(p)
+    for _, modelo in ipairs(p.modelos) do
+        pcall(vise.native.call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", modelo)
+    end
+end
+
 local PISTOLAS = { 0x5875B5DC, 0x362C337E, 0xA0F6D6A7 } -- Klose K17, Girardi ES9, Scorpio Nipper .38
-local SUBMETRALHADORAS = { 0x241C85A2, 0x42A2194A, 0x9B877501 } -- Wortham W-10, Schlamm DW-9, Vom Feuer VF5
+-- Automatica curta, de uma mao, que cabe na janela. A Vom Feuer VF5 foi testada no jogo e nao
+-- serve: sentada, a pessoa fica de mao vazia.
+local METRALHADORA = 0x241C85A2 -- Wortham W-10
 
 -- Mascaras de esqui do guarda-roupa do jogo (e bandanas no fim), as discretas primeiro.
 local MASCARAS_HOMEM = { 0xFF542E8D, 0xEE948D0E, 0x1113520B, 0xE05B6C78, 0x6EBE21F1, 0xBD62256E, 0xE8FFF6CB }
@@ -82,6 +110,12 @@ end
 
 local function existe(ped)
     return ped ~= nil and vise.native.handle_valid(ped) and nativo("ENTITY::DOES_ENTITY_EXIST", "h->b", ped) == true
+end
+
+local vistos = {} -- carros de policia do jogo que ja foram para o registro
+
+local function vivo(ped)
+    return existe(ped) and nativo("ENTITY::IS_ENTITY_DEAD", "h->b", ped) ~= true
 end
 
 local function largar_mascara(kit)
@@ -221,10 +255,11 @@ function Fuga.equipar(ped, banco)
     nativo("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true) -- sirene e tiro nao tiram ele da tarefa
     return {
         ped = ped,
-        arma = PISTOLAS[math.random(#PISTOLAS)], -- a que atira de dentro do carro
-        longa = if banco then SUBMETRALHADORAS[math.random(#SUBMETRALHADORAS)] else nil, -- so a pe: no carro o jogo guarda
+        arma = if banco then METRALHADORA else PISTOLAS[math.random(#PISTOLAS)],
+        reserva = if banco then PISTOLAS[math.random(#PISTOLAS)] else nil, -- se a automatica nao atirar do carro
         espera = 0,
         pedidos = 0,
+        bolsa = Bolsa.nova(),
         mascara = { etapa = "escolher", lista = mascaras, i = 0, s = 0 },
     }
 end
@@ -238,6 +273,7 @@ end
 local function municiar(kit, arma)
     local municao = nativo("WEAPON::_GET_DEFAULT_AMMO_TYPE_FOR_WEAPON", "u32->u32", arma)
     if type(municao) == "number" and municao ~= 0 then
+        kit.municao = municao
         nativo("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", kit.ped, municao, 300, 0)
         vise.log("rydecar: municao do assaltante: " .. tostring(nativo("WEAPON::GET_PED_AMMO_BY_TYPE", "h,u32->i32", kit.ped, municao)))
     end
@@ -247,29 +283,59 @@ local function municiar(kit, arma)
     nativo("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", kit.ped)
 end
 
+-- A bala nao acaba: de tempos em tempos confere e completa, caso o jogo tire o "sem fim".
+local function completar_balas(kit, dt)
+    kit.balas_s = (kit.balas_s or 0) + dt
+    if kit.balas_s < 4 or kit.municao == nil then
+        return
+    end
+    kit.balas_s = 0
+    local tem = nativo("WEAPON::GET_PED_AMMO_BY_TYPE", "h,u32->i32", kit.ped, kit.municao)
+    if type(tem) == "number" and tem >= 0 and tem < 200 then
+        if not kit.completou then
+            kit.completou = true
+            vise.log("rydecar: municao do assaltante caiu para " .. tem .. ", completada")
+        end
+        nativo("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", kit.ped, kit.municao, 300, 0)
+    end
+    nativo("WEAPON::_SET_PED_INFINITE_AMMO_ALL", "h,b->", kit.ped, true)
+    nativo("WEAPON::_SET_PED_INFINITE_AMMO_CLIP", "h,b->", kit.ped, true)
+end
+
+-- A bolsa so anda com a pessoa a pe. Sentar com ela atrapalharia os tiros pela janela.
+local function cuidar_da_bolsa(kit, dt)
+    local b = kit.bolsa
+    if b == nil then
+        return
+    end
+    if not vivo(kit.ped) then
+        Bolsa.largar(b)
+        kit.bolsa = nil
+        return
+    end
+    if nativo("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", kit.ped, false, false, false) == true then
+        if b.etapa ~= "esperar" then
+            if b.objeto ~= nil then
+                vise.log("rydecar: bolsa guardada no carro")
+            end
+            Bolsa.largar(b)
+        end
+        kit.entrando, b.tentativas, b.s = nil, 0, 0
+        return
+    end
+    if Bolsa.tick(b, kit.ped, dt, kit.mascara.etapa == "pronta" and not kit.entrando, kit.entrando) and kit.rumo ~= nil then
+        Fuga.entrar(kit.ped, kit.rumo[1], kit.rumo[2], kit.rumo[3], kit.rumo[4], kit) -- segue para a porta
+    end
+end
+
 function Fuga.tick(kit, dt)
     if not existe(kit.ped) then
         return
     end
     mascarar(kit, dt)
+    cuidar_da_bolsa(kit, dt)
     kit.espera -= dt
     if kit.armado then
-        -- Assalto a banco: a submetralhadora vem depois, e so aparece na mao fora do carro.
-        if kit.longa ~= nil then
-            if kit.pediu_longa and tem_arma(kit, kit.longa) then
-                if kit.alvo == nil and nativo("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", kit.ped, false, false, false) == false then
-                    municiar(kit, kit.longa)
-                    vise.log("rydecar: submetralhadora na mao, pistola guardada para o carro")
-                end
-                kit.longa = nil
-            elseif kit.pediu_longa and kit.espera <= 0 then
-                kit.longa = nil -- o jogo nao entregou: fica so a pistola
-            elseif not kit.pediu_longa then
-                kit.pediu_longa = true
-                kit.espera = 2
-                nativo("VISE::_GIVE_ITEM_TO_PED", "h,u32,i32->i32", kit.ped, kit.longa, 1)
-            end
-        end
         return
     end
     if kit.pedidos > 3 then
@@ -279,7 +345,7 @@ function Fuga.tick(kit, dt)
         kit.armado = true
         kit.espera = 0
         municiar(kit, kit.arma)
-        vise.log("rydecar: assaltante armado")
+        vise.log(if kit.arma == METRALHADORA then "rydecar: assaltante armado com a metralhadora" else "rydecar: assaltante armado")
     elseif kit.espera <= 0 then
         kit.pedidos += 1
         kit.espera = 2
@@ -288,7 +354,7 @@ function Fuga.tick(kit, dt)
             return
         end
         if kit.pedidos > 1 then
-            kit.arma = PISTOLAS[1]
+            kit.arma, kit.reserva = PISTOLAS[1], nil
         end
         nativo("VISE::_GIVE_ITEM_TO_PED", "h,u32,i32->i32", kit.ped, kit.arma, 1)
     end
@@ -308,9 +374,14 @@ local radar = { i = 0, total = 0, falta_s = LISTA_PRIMEIRA_S, espera = LISTA_S, 
 local jeito = { n = 1, certo = false } -- a forma de atirar que o jogo aceita, descoberta na primeira fuga
 
 local JEITOS = {
-    function(ped, alvo)
-        nativo("TASK::TASK_DRIVE_BY", "h,h,h,v3,f32,i32,b,u32->", ped, alvo, NINGUEM, 0, 0, 0,
-            Fuga.AJUSTE.LONGE + 20, Fuga.AJUSTE.PONTARIA, false, RAJADA)
+    function(ped, alvo, viatura)
+        if viatura ~= nil then
+            nativo("TASK::TASK_DRIVE_BY", "h,h,h,v3,f32,i32,b,u32->", ped, NINGUEM, viatura, 0, 0, 0,
+                Fuga.AJUSTE.LONGE + 20, Fuga.AJUSTE.PONTARIA, false, RAJADA)
+        else
+            nativo("TASK::TASK_DRIVE_BY", "h,h,h,v3,f32,i32,b,u32->", ped, alvo, NINGUEM, 0, 0, 0,
+                Fuga.AJUSTE.LONGE + 20, Fuga.AJUSTE.NO_POLICIAL, false, RAJADA)
+        end
     end,
     function(ped, alvo)
         nativo("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", ped, alvo, 0, 16, 0, 0)
@@ -328,10 +399,6 @@ local function distancia(a, b)
         return math.huge
     end
     return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2 + (az - bz) ^ 2)
-end
-
-local function vivo(ped)
-    return existe(ped) and nativo("ENTITY::IS_ENTITY_DEAD", "h->b", ped) ~= true
 end
 
 local function conhecido(ped)
@@ -363,6 +430,14 @@ local function procurar_policia(carro, dt)
             radar.i += 1
             if existe(ped) and nativo("PED::_IS_PED_A_COP", "h->b", ped) == true and vivo(ped) and not conhecido(ped) then
                 table.insert(radar.policiais, { ped = ped, dist = distancia(ped, carro) })
+                Viatura.acalmar(ped)
+                -- Em que carro a policia do proprio jogo veio, uma vez por modelo.
+                local dela = nativo("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+                local modelo = if existe(dela) then tostring(nativo("ENTITY::GET_ENTITY_MODEL", "h->u64", dela)) else nil
+                if modelo ~= nil and not vistos[modelo] then
+                    vistos[modelo] = true
+                    vise.log("rydecar: policia do jogo no carro " .. modelo .. " " .. (Carros[modelo] ~= nil and tostring(Carros[modelo][1]) or ""))
+                end
             end
         end
     elseif #radar.alvos == 0 and radar.falta_s <= (if so_nossos() then 0 else -LISTA_S) then
@@ -416,31 +491,93 @@ local function empunhar(kit)
     nativo("WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON", "h->b", kit.ped)
 end
 
--- Antes de entrar no carro: a submetralhadora sai da mao e fica a pistola, que atira pela janela.
 function Fuga.embarcar(kit)
-    if kit == nil then
+    if kit ~= nil then
+        kit.entrando = true -- com a bolsa ainda por prender, ela espera: a ordem agora e entrar
+        if kit.armado then
+            empunhar(kit)
+        end
+    end
+end
+
+-- A automatica precisa provar que atira de dentro do carro. Em 3 segundos sem tiro, vai a pistola.
+local metralhadora_serve = false -- basta provar uma vez
+
+local function provar(kit, dt)
+    if metralhadora_serve then
+        kit.reserva = nil
         return
     end
-    kit.longa = nil
-    if kit.armado then
-        empunhar(kit)
+    kit.prova_s = (kit.prova_s or 0) + dt
+    if nativo("PED::IS_PED_SHOOTING", "h->b", kit.ped) == true then
+        kit.reserva = nil
+        metralhadora_serve = true
+        jeito.certo = true
+        vise.log("rydecar: metralhadora atirando de dentro do carro")
+    elseif kit.prova_s > 3 then
+        vise.log("rydecar: a metralhadora nao atirou de dentro do carro, vai a pistola")
+        cessar(kit)
+        kit.arma, kit.reserva = kit.reserva, nil
+        kit.armado, kit.pedidos, kit.espera = false, 0, 0
     end
+end
+
+-- Vira a mira para a lataria da viatura ou para quem esta dentro dela.
+local function apontar(kit, na_viatura)
+    local viatura = nil
+    if na_viatura and not kit.so_policial then
+        viatura = nativo("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", kit.alvo, false)
+        viatura = if existe(viatura) then viatura else nil
+    end
+    kit.na_viatura = viatura ~= nil
+    kit.vez_s = if viatura ~= nil then Fuga.AJUSTE.VIATURA_S else Fuga.AJUSTE.POLICIAL_S
+    kit.sem_tiro_s = 0
+    JEITOS[1](kit.ped, kit.alvo, viatura)
 end
 
 local function mirar(kit, alvo)
     empunhar(kit)
     kit.alvo, kit.alvo_s, kit.tiro_s, kit.tiros = alvo, 0, 0.6, 0
-    JEITOS[jeito.n](kit.ped, alvo)
+    if jeito.n == 1 then
+        apontar(kit, jeito.certo and kit.reserva == nil) -- a arma prova primeiro que atira, no policial
+    else
+        JEITOS[jeito.n](kit.ped, alvo)
+    end
 end
 
--- Um disparo da pessoa ate o alvo, em rajadas de quatro. Sai de fora do carro para nao acertar nele.
+-- Alterna entre a viatura e o policial, para o tiroteio durar.
+local function alternar(kit, dt)
+    kit.vez_s -= dt
+    if kit.na_viatura and not kit.provou_viatura then
+        if nativo("PED::IS_PED_SHOOTING", "h->b", kit.ped) == true then
+            kit.provou_viatura = true
+            vise.log("rydecar: assaltante atirando na viatura")
+        else
+            kit.sem_tiro_s += dt
+            if kit.sem_tiro_s > 3 then
+                kit.so_policial = true
+                kit.vez_s = 0
+                vise.log("rydecar: o jogo nao aceitou a viatura como alvo, volta ao policial")
+            end
+        end
+    end
+    if kit.vez_s <= 0 then
+        apontar(kit, not kit.na_viatura)
+    end
+end
+
+-- Um disparo da pessoa ate o alvo, em rajadas: quatro da pistola, dez da automatica. Sai de fora do carro para nao acertar nele.
 local function disparar(kit, dt)
     kit.tiro_s -= dt
     if kit.tiro_s > 0 then
         return
     end
     kit.tiros += 1
-    kit.tiro_s = if kit.tiros % 4 == 0 then 1.1 else 0.16
+    local rajada, pausa, cadencia = 4, 1.1, 0.16
+    if kit.arma == METRALHADORA then
+        rajada, pausa, cadencia = 10, 0.8, 0.08
+    end
+    kit.tiro_s = if kit.tiros % rajada == 0 then pausa else cadencia
     local x, y, z = nativo("ENTITY::GET_ENTITY_COORDS", "h,b->v3", kit.ped, true)
     local ax, ay, az = nativo("ENTITY::GET_ENTITY_COORDS", "h,b->v3", kit.alvo, true)
     if type(x) ~= "number" or type(ax) ~= "number" then
@@ -452,7 +589,10 @@ local function disparar(kit, dt)
         return
     end
     local k = 2.8 / dist
-    local erro = dist * (100 - Fuga.AJUSTE.PONTARIA) / 2500
+    -- Tres rajadas na lataria, uma em quem esta dentro.
+    local na_lata = kit.tiros // rajada % 4 ~= 3
+    az -= if na_lata then 0.8 else 0
+    local erro = dist * (100 - (if na_lata then Fuga.AJUSTE.PONTARIA else Fuga.AJUSTE.NO_POLICIAL)) / 2500
     nativo("MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS", "v3,v3,i32,b,u32,h,b,f32,b->",
         x + dx * k, y + dy * k, z + dz * k + 0.5,
         ax + (math.random() - 0.5) * 2 * erro, ay + (math.random() - 0.5) * 2 * erro, az + 0.3 + (math.random() - 0.5) * erro,
@@ -473,6 +613,7 @@ function Fuga.atirar(kits, carro, dt, perseguicao)
     local atirando = false
     for i, kit in ipairs(kits) do
         if kit.armado and vivo(kit.ped) then
+            completar_balas(kit, dt)
             if kit.alvo ~= nil and (not vivo(kit.alvo) or distancia(kit.alvo, carro) > Fuga.AJUSTE.LONGE) then
                 cessar(kit)
             end
@@ -497,6 +638,8 @@ function Fuga.atirar(kits, carro, dt, perseguicao)
             elseif jeito.n == #JEITOS then
                 jeito.certo = true
                 disparar(kit, dt)
+            elseif kit.reserva ~= nil then
+                provar(kit, dt)
             elseif not jeito.certo then
                 -- Cada jeito tem 3 segundos para o jogo obedecer; o que funcionar fica.
                 kit.alvo_s += dt
@@ -516,6 +659,8 @@ function Fuga.atirar(kits, carro, dt, perseguicao)
                         vise.log("rydecar: os disparos passam a sair pelo mod")
                     end
                 end
+            elseif jeito.n == 1 then
+                alternar(kit, dt)
             end
             atirando = atirando or (jeito.certo and kit.alvo ~= nil)
         end
@@ -524,17 +669,28 @@ function Fuga.atirar(kits, carro, dt, perseguicao)
 end
 
 -- Entra no lugar: velocidade 2 corre, 1 anda.
-function Fuga.entrar(ped, x, y, z, velocidade)
+function Fuga.entrar(ped, x, y, z, velocidade, kit)
+    if kit ~= nil then
+        kit.rumo = { x, y, z, velocidade }
+    end
     nativo("TASK::TASK_GO_TO_COORD_ANY_MEANS", "h,v3,f32,h,b,u32,f32->", ped, x, y, z, velocidade, NINGUEM, false, 786603, -1)
 end
 
--- Mascara vestida, ou recusada: a roupa so troca bem com a pessoa fora do carro.
+-- Mascara vestida e bolsa nas costas, ou recusadas: as duas so se arrumam fora do carro.
 function Fuga.pronto(kit)
-    return kit ~= nil and kit.mascara.etapa == "pronta"
+    return kit ~= nil and kit.mascara.etapa == "pronta" and (kit.bolsa == nil or Bolsa.resolvida(kit.bolsa))
 end
 
--- Depois da corrida a mascara continua no rosto ate a pessoa sumir de vista.
+-- Depois da corrida a mascara e a bolsa ficam com a pessoa ate ela sumir de vista.
 local soltos = {}
+
+function Fuga.largar(kit)
+    largar_mascara(kit)
+    if kit.bolsa ~= nil then
+        Bolsa.largar(kit.bolsa)
+        kit.bolsa = nil
+    end
+end
 
 function Fuga.soltar(kit)
     kit.alvo = nil
@@ -542,24 +698,30 @@ function Fuga.soltar(kit)
 end
 
 function Fuga.tick_soltos(dt)
+    Bolsa.relogio(dt)
     for i = #soltos, 1, -1 do
         local s = soltos[i]
         s.s += dt
+        cuidar_da_bolsa(s.kit, dt)
         local eu = if s.s > 15 then nativo("PLAYER::PLAYER_PED_ID", "->h") else nil
         local longe = eu ~= nil and existe(s.kit.ped) and distancia(s.kit.ped, eu) > 80
         if s.s > 120 or longe or not existe(s.kit.ped) then
-            largar_mascara(s.kit)
+            Fuga.largar(s.kit)
             table.remove(soltos, i)
         end
     end
 end
 
+function Fuga.fechar_jogo()
+    Bolsa.destravar()
+end
+
 function Fuga.encerrar(kits)
     for _, s in ipairs(soltos) do
-        largar_mascara(s.kit)
+        Fuga.largar(s.kit)
     end
     for _, kit in ipairs(kits) do
-        largar_mascara(kit)
+        Fuga.largar(kit)
     end
     soltos = {}
 end

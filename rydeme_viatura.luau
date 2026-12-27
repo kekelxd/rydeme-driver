@@ -1,7 +1,7 @@
 --!nonstrict
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Viaturas do assalto: carros de policia parados perto do local, que perseguem assim que a fuga comeca.
--- Sao criadas uma de cada vez. Se o jogo cair nessa hora, a trava em disco as desliga na proxima vez.
+-- Sao criadas uma de cada vez. Se o jogo cair nessa hora, duas vezes seguidas, a trava em disco as desliga.
 
 local VehicleHelpers = require("vehicle_helpers")
 
@@ -14,6 +14,7 @@ local CARROS = {
 }
 local GUARDA = "0x905A787467808668" -- s_m_x_vc_policedispatch_00
 local PISTOLA = 0x5875B5DC -- a que o jogo da aos policiais
+Viatura.PONTARIA = 25 -- de 0 a 100: a policia persegue, mas nao fuzila
 Viatura.LONGE_DE_VOCE = 120 -- metros: nenhuma viatura e criada mais perto que isto
 local LONGE = 400 -- metros: ficou para tras, o jogo pode levar
 
@@ -27,10 +28,11 @@ local function nativo(nome, assinatura, ...)
 end
 
 local trava = tostring(vise.storage.get("viatura") or "")
-local desligada = trava == "tentando " .. VERSAO or trava == "desligada " .. VERSAO
+local desligada = trava == "repetindo " .. VERSAO or trava == "desligada " .. VERSAO
+local tentativa = if trava == "tentando " .. VERSAO then "repetindo " else "tentando "
 if desligada then
     vise.storage.set("viatura", "desligada " .. VERSAO)
-    vise.log("rydecar: viatura desligada, o jogo caiu da ultima vez que ela foi criada")
+    vise.log("rydecar: viatura desligada, o jogo caiu duas vezes seguidas ao criar")
 end
 
 local lista = {} -- as viaturas da corrida
@@ -52,6 +54,7 @@ end
 local function destravar()
     if not desligada then
         vise.storage.set("viatura", "ok " .. VERSAO)
+        tentativa = "tentando "
     end
 end
 
@@ -92,6 +95,24 @@ function Viatura.quantas()
     return #lista
 end
 
+function Viatura.criando()
+    for _, viatura in ipairs(lista) do
+        if viatura.etapa ~= "parada" and viatura.etapa ~= "caca" then
+            return true
+        end
+    end
+    return false
+end
+
+-- Quantas sairam da perseguicao desde a ultima pergunta.
+local sairam = 0
+
+function Viatura.sairam()
+    local n = sairam
+    sairam = 0
+    return n
+end
+
 -- `perseguindo`: reforco no meio da fuga, sai atras do jogador assim que fica pronto.
 function Viatura.chamar(x, y, z, direcao, perseguindo)
     if desligada then
@@ -105,7 +126,7 @@ function Viatura.chamar(x, y, z, direcao, perseguindo)
     if #lista == 1 then
         marca_s = 0
     end
-    vise.storage.set("viatura", "tentando " .. VERSAO)
+    vise.storage.set("viatura", tentativa .. VERSAO)
 end
 
 function Viatura.perseguir()
@@ -159,6 +180,11 @@ end
 local function onde(e)
     local x, y, z = nativo("ENTITY::GET_ENTITY_COORDS", "h,b->v3", e, true)
     return if type(x) == "number" then x else nil, y, z
+end
+
+function Viatura.acalmar(policial)
+    nativo("PED::SET_PED_ACCURACY", "h,i32->", policial, Viatura.PONTARIA)
+    nativo("PED::SET_PED_COMBAT_ABILITY", "h,i32->", policial, 0)
 end
 
 local ETAPAS = {}
@@ -227,6 +253,7 @@ function ETAPAS.guarda()
     nativo("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", g, 255, false)
     nativo("PED::SET_PED_INTO_VEHICLE", "h,h,i32->", g, v.carro, #v.guardas - 1) -- -1 dirige, 0 vai ao lado
     nativo("PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", g, 61, true) -- atira de dentro do carro
+    Viatura.acalmar(g)
     nativo("VISE::_GIVE_ITEM_TO_PED", "h,u32,i32->i32", g, PISTOLA, 1)
     table.insert(v.guardas, g)
     ir_para("chamar_guarda")
@@ -280,6 +307,7 @@ function ETAPAS.caca(dt)
     end
     if dist > LONGE or not vivo(v.guardas[1]) then
         vise.log("rydecar: viatura saiu da perseguicao")
+        sairam += 1
         soltar_esta()
     elseif andou < 3 and dist > 30 then
         atacar() -- ficou parada: repete a ordem
