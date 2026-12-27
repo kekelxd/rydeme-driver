@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-only
--- Ao entrar, o passageiro cumprimenta e o protagonista responde, com as vozes do proprio jogo.
+-- Ao entrar, o passageiro cumprimenta e o protagonista responde; ao descer, os dois se despedem.
+-- Sao as vozes do proprio jogo.
 
 local Voz = {}
 
@@ -86,6 +87,10 @@ local function pedir_fala(ped, codigo)
 end
 
 local OLA, OLA_AMIGO = 0x9C023ECA, 0x9123729A -- "generic_greet" e "greet_friendly"
+local OBRIGADO, TCHAU = 0x697B520F, 0x9AE2B3FC -- "thanks_friendly" e "goodbye_response"
+local XINGAR = 0xA2BF3AD2
+-- A despedida do protagonista: nomes deduzidos do padrao do jogo. Se ele recusar, agradece.
+local TCHAU_MEU, TCHAU_MEU_2 = 0x10C5479D, 0xCBFD51DA -- "goodbye_friendly" e "goodbye"
 local fila = {} -- quem ainda vai falar, na ordem
 
 function Voz.encerrar()
@@ -103,6 +108,22 @@ function Voz.cumprimentar(ped)
     fila = { { ped = ped, falas = falas, papel = "passageiro", espera = 0.6, vez = 0, volta = 1 } }
     if quem ~= nil then
         table.insert(fila, { ped = eu, falas = { OLA_AMIGO, OLA }, papel = quem, espera = 0.4, vez = 0, volta = 1 })
+    end
+end
+
+-- Ao descer: agradece ou da tchau se a viagem foi boa, so da tchau se foi mais ou menos e
+-- reclama se foi ruim, e ai o protagonista fica quieto.
+function Voz.despedir(ped, nota)
+    local quem, eu = Voz.protagonista()
+    local falas = { TCHAU, OBRIGADO }
+    if nota < 3 then
+        falas = { XINGAR, TCHAU }
+    elseif nota >= 4.5 and math.random() < 0.65 then
+        falas = { OBRIGADO, TCHAU }
+    end
+    fila = { { ped = ped, falas = falas, papel = "passageiro", espera = 0.2, vez = 0, volta = 2 } }
+    if quem ~= nil and nota >= 3 then
+        table.insert(fila, { ped = eu, falas = { TCHAU_MEU, TCHAU_MEU_2, OBRIGADO }, papel = quem, espera = 0.3, vez = 0, volta = 2 })
     end
 end
 

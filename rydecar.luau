@@ -2305,6 +2305,7 @@ corrida:state("viagem", {
 corrida:state("desembarque", {
     on_enter = function(ctx)
         blips:cleanup()
+        Voz.despedir(ctx.data.ped, ctx.data.nota)
         chamar("TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", ctx.data.ped, 0, 0)
         local p = ctx.data.parceiro
         if p ~= nil and existe(p.ped) and not caiu(p.ped) then
