@@ -1,0 +1,165 @@
+[titulo]
+Rydeme DRIVER
+Ficar online
+Você está online
+Ganhos
+Avaliações
+Aceitar corrida
+Recusar corrida
+Cancelar corrida
+Busca
+Viagem
+Destino
+Prazo
+Sua nota
+Nova corrida
+Corrida concluída
+Corrida encerrada
+Passageiro a bordo
+Aviso
+Mensagem do passageiro
+5 estrelas
+4 estrelas
+3 estrelas
+2 estrelas
+1 estrela
+Sem avaliações
+Avaliar passageiro
+Voltar
+Registrar carro
+Registrar moto
+Registrar este carro
+Registrar esta moto
+Carro registrado
+Moto registrada
+Carro em uso
+Moto em uso
+Passageiros VIP
+Categoria Econômico
+Categoria Conforto
+Categoria Luxo
+Categoria Moto
+Reprovado na vistoria
+Fuga
+Preferências
+Distância
+Nesta sessão
+Babydriver
+Esconderijo
+Na bolsa
+Assalto a loja
+Assalto a banco
+[linha]
+Despiste a polícia
+Econômico
+Conforto
+Luxo
+Atrasado
+Tranquilo
+VIP
+Viagem normal
+Com pressa, dá boa gorjeta
+Quer uma viagem suave
+Exige conforto, paga bem
+Categoria Econômico
+Categoria Conforto
+Categoria Luxo
+Categoria Moto
+Tarifa padrão
+Tarifa 25% maior
+Tarifa 60% maior
+Em uso
+Obrigatório para trabalhar
+Pronto para trabalhar
+Precisa de nota 4.5
+Só em Conforto e Luxo
+Liberados para você
+Este veículo não é aceito
+Conserte a lataria primeiro
+Registre seu carro primeiro
+Registre sua moto primeiro
+Toque para receber corridas
+Procurando passageiros
+Entre em um carro
+Distância até você
+Distância até o destino
+Expira em
+Aguardar a próxima
+No prazo
+Nesta corrida
+Pare o carro primeiro
+Pare a moto primeiro
+Passageiro te esperando
+Passageiro entrando
+Passageiro a bordo
+Passageiro descendo
+Faça sua primeira corrida
+Excelente
+Boa
+Normal
+Ruim
+Péssima
+Espere, o passageiro está a caminho
+Fique parado enquanto entra
+Pare o carro para o passageiro entrar
+Pare a moto para ele subir
+Siga até o destino marcado
+Espere o passageiro descer
+A oferta expirou
+Você saiu do carro
+Você saiu da moto
+Corrida recusada
+Corrida cancelada
+Pare o carro para cancelar
+Pare a moto para cancelar
+Entre em um carro para ficar online
+Este carro não é o registrado
+Esta moto não é a registrada
+Você está offline
+Carro registrado
+Moto registrada
+Entre no carro que quer registrar
+O passageiro cansou de esperar
+O passageiro não apareceu
+Não há banco livre no carro
+Não há lugar na moto
+O passageiro não conseguiu entrar
+Você morreu
+O pagamento falhou
+Obrigado pela avaliação
+Volte para o carro
+Volte para a moto
+Cuidado com essa direção!
+A polícia está atrás de você?!
+Ver o que disseram
+Voltar para o início
+Seu carro foi destruído
+Sua moto foi destruída
+O passageiro não pode continuar
+Você abandonou a corrida
+Você está online
+Toque para dar uma nota
+Corrida aceita, vá até o ponto
+Com gorjeta
+Sem gorjeta
+A tela do celular não ligou
+Guarde o celular e abra de novo
+Ver últimas corridas
+Escolher suas corridas
+Fuga, paga 8x ou mais
+Fuga, paga 15x ou mais
+Fugas, 8x ou mais
+Corra para encher
+Aceitar
+Recusar
+Tamanho das viagens
+[mini]
+Rydeme DRIVER
+Aceitar
+Recusar
+escolher
+confirmar
+sair
+F5
+F6
+[grande]

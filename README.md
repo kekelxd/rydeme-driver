@@ -1,0 +1,81 @@
+# Rydeme DRIVER
+
+Work as a rideshare driver in GTA VI 1.0.2.1 story mode. The mod adds a second app to your character's phone, **Rydeme DRIVER**; the game's own Rydeme app stays as it is. It is written in Luau for [VISE](https://github.com/letilav0/VISE) and is for offline play only.
+
+Português: [LEIA-ME.md](LEIA-ME.md)
+
+## What it does
+
+- **Driver app on the in-game phone:** go online, register your vehicle, check earnings, rate riders and read reviews.
+- **Cars and motorcycles:** four classes (Economy, Comfort, Luxury, Motorcycle), each with its own fare.
+- **Riders with different needs:** some are late, some want a smooth trip, VIPs expect comfort. Your driving sets your rating and tip.
+- **Dynamic pricing:** rain, storms, night, rush hour and airport trips raise the fare.
+- **Real places:** about two thirds of regular trips end at an actual business on the map.
+- **Babydriver mode:** drive masked robbers away from a store or a bank, lose the police, then reach the hideout.
+- **Four languages:** English, Portuguese, Spanish and French, following the game's language.
+
+## Install
+
+1. Install [VISE](https://github.com/letilav0/VISE/releases/latest) in your port: download `VISE-Runner-Bundle-*-windows-x64.zip`, extract all of it and run `Install-VISE.cmd`.
+2. Start the game once and check that `vise.log`, next to the port's `.exe`, contains `matched target image: build='1.0.2.1'`.
+3. Download `rydeme-driver-*.zip` from [Releases](../../releases/latest) and extract it into the port's folder, the one with the `.exe` and the `scripts` folder. Let Windows merge the folders.
+4. Load story mode and open the phone. **Rydeme DRIVER** is there as a new app.
+
+You should end up with:
+
+```text
+<port folder>/
+  scripts/
+    rydecar.luau
+    lib/rydeme_*.luau
+    rydecar/atlas_*.png, icone.png
+```
+
+Do not use the "Download ZIP" option under the Code button: those files are not laid out for the game.
+
+To uninstall, delete those files. Your progress is stored in `scripts/.data/rydecar.json`.
+
+## Which ports it works on
+
+The mod depends on VISE, not on a specific port.
+
+| Port | Status |
+|---|---|
+| Vodka Continued | tested in game with VISE 1.0.1 |
+| LARP, CNF-Larp, LarpCity, LARPSLOP, ReVIctory, Vesper, VIctory, Vodka | VISE reports itself verified on these; this mod is not tested there yet |
+| LARP More Better, Clancy, Darner and others the VISE installer recognizes | should work, not tested yet |
+| Coroq and Kelvaroq | VISE loads differently there (`VISE-Kelvaroq` package); not tested |
+| Linux (PengVIn, xmem) | not tested |
+
+If you try it on another port, please open an issue with your `vise.log`. Remove anything that shows your user name first.
+
+## Controls
+
+| Where | Controller | Keyboard |
+|---|---|---|
+| App: move | D-pad up / down | Up / Down |
+| App: select | A | Enter |
+| App: back | B | Backspace |
+| Offer: accept | honk the horn | horn or F6 |
+| Offer: decline | let it expire, or decline in the app | F5 |
+
+## First ride
+
+1. Get in a car or on a motorcycle, open the phone and choose **Rydeme DRIVER**.
+2. Register the vehicle, then go online.
+3. Honk to accept an offer, stop at the marker and wait for your rider to get in.
+4. Drive to the destination. Robberies pay more, but you must lose the police before going to the hideout.
+
+## Known limits
+
+- Listing nearby people can cause a hitch of about 50 ms. It happens once on a regular trip and a few times during a long getaway.
+- Motorcycle support is new. Falling off and getting back on has not been confirmed in game yet.
+- Some features use game functions that few mods have tried. If the game crashes while one of them is first used, the mod turns that feature off on the next start.
+
+Settings, prices and how to rebuild the artwork are described in [LEIA-ME.md](LEIA-ME.md) (Portuguese).
+
+## License and credits
+
+Licensed under the [GNU GPL 3.0](LICENSE). Icons are from [Lucide](https://lucide.dev), lettering uses DM Sans, and place coordinates come from [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) through VISE. Details are in [TERCEIROS.txt](TERCEIROS.txt).
+
+This is an unofficial fan project, not affiliated with Rockstar Games or Take-Two Interactive. It contains no game files; you need your own copy of the game.

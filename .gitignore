@@ -1,0 +1,6 @@
+arte/_tmp/
+node_modules/
+package.json
+package-lock.json
+dist/
+__pycache__/

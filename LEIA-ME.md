@@ -1,0 +1,168 @@
+# Rydeme DRIVER
+
+App de motorista para GTA VI 1.0.2.1, feito em Luau para o [VISE](https://github.com/letilav0/VISE). Somente offline.
+English: [README.md](README.md)
+O Rydeme original do jogo continua igual: este é um segundo ícone no celular.
+
+## Como usar
+
+1. Entre em um carro ou em uma moto, abra o celular e escolha **Rydeme DRIVER**.
+2. Escolha **Ficar online**. Quando a oferta aparecer, aceite ou recuse.
+3. Pare no ponto marcado, espere o passageiro entrar e siga até o destino.
+4. Depois da corrida, abra o app para avaliar o passageiro.
+
+| Onde | Controle | Teclado |
+|---|---|---|
+| App: escolher | Direcional para cima e para baixo | Setas para cima e para baixo |
+| App: confirmar | A | Enter |
+| App: sair | B | Backspace |
+| Oferta: aceitar | tocar a buzina | tocar a buzina ou F6 |
+| Oferta: recusar | deixar expirar, ou recusar no app | F5 |
+
+Ficar online, registrar o carro e cancelar a corrida só existem dentro do app.
+
+O app aparece na própria tela do celular do personagem, e a tela normal volta quando ele fecha.
+
+## Registro do carro
+
+O registro é obrigatório para ficar online e vale para o modelo do carro. No app, abra o cartão do carro
+para ver a ficha dele ou, dirigindo outro, registrar o novo. A vistoria reprova lataria abaixo de 70%.
+
+| Categoria | Exemplos | Tarifa | Passageiros VIP |
+|---|---|---|---|
+| Econômico | compactos, sedãs, picapes, vans, clássicos | padrão | não |
+| Conforto | SUVs, cupês, esportivos comuns | +25% | sim |
+| Luxo | superesportivos e marcas de luxo | +60% | sim, com mais frequência |
+| Moto | as 18 motos do jogo que tiverem garupa | padrão | não |
+
+Na moto vai um passageiro só, inclusive nos assaltos. Se ele cair, pare por perto que ele sobe de novo; em 90 s sem ele a corrida acaba.
+
+Ônibus, caminhões, viaturas e quadriciclos não são aceitos. VIP exige nota média 4,5 e lataria acima de 90%.
+
+## Passageiros
+
+| Perfil | O que quer | Efeito |
+|---|---|---|
+| Atrasado | chegar no prazo, que é menor | gorjeta de 45% no prazo e nenhuma fora dele; atraso pesa o dobro |
+| Tranquilo | viagem suave | reclama acima de 90 km/h; batida pesa mais; prazo folgado |
+| VIP | conforto | paga 60% a mais; reclama acima de 119 km/h; batida pesa o dobro |
+
+Na fuga o prazo para. Se ela passar de 5 minutos, ou se a corrida acabar antes, o mod retira as estrelas que criou.
+
+## Idioma
+
+O app segue o idioma do jogo: português, inglês, espanhol ou francês. Outros idiomas usam inglês. A troca vale na próxima vez que o jogo abrir.
+Para fixar um, mude `Idioma.AJUSTE` em `rydeme_idioma.luau`; as traduções também ficam lá. Se o jogo cair ao informar o idioma, o mod não pergunta de novo: apague `idioma_jogo` do armazenamento para tentar outra vez.
+
+## Conversa no embarque
+
+Ao entrar, o passageiro (ou o assaltante) cumprimenta e o Jason ou a Lucia responde, com as vozes gravadas do jogo. O jogo sorteia as frases.
+
+## Notificações
+
+Os avisos saem na notificação do próprio celular do jogo, com o ícone do app, quando ele está guardado.
+A oferta fica só ali, com um lembrete aos 10 segundos. Durante a corrida, uma notificação sai a cada
+etapa, perto da chegada e uma vez por minuto, com distância e prazo. Para ver ao vivo, abra o app. Se o jogo recusar a notificação, o cartão assume. Para usar só os cartões: `NOTIFICACAO_DO_CELULAR = false` em `rydeme_tela.luau`.
+
+## Instalação
+
+1. Instale o [VISE](https://github.com/letilav0/VISE/releases/latest) no seu port: baixe o `VISE-Runner-Bundle-*-windows-x64.zip`, extraia tudo e abra `Install-VISE.cmd`.
+2. Abra o jogo uma vez e confira se o `vise.log`, ao lado do `.exe` do port, tem a linha `matched target image: build='1.0.2.1'`.
+3. Baixe o `rydeme-driver-*.zip` em [Releases](../../releases/latest) e extraia na pasta do port, a que tem o `.exe` e a pasta `scripts`. Aceite juntar as pastas.
+4. Abra o jogo no modo história e abra o celular: **Rydeme DRIVER** aparece como mais um app.
+
+No fim, os arquivos ficam assim:
+
+```text
+<pasta do port>/
+  scripts/
+    rydecar.luau
+    lib/rydeme_*.luau
+    rydecar/atlas_*.png, icone.png
+```
+
+Não use "Download ZIP" do botão Code: ali os arquivos não estão nas pastas certas.
+Para remover, apague esses arquivos. O progresso fica em `scripts/.data/rydecar.json`.
+
+## Em quais ports funciona
+
+O mod não depende do port, e sim do VISE. O que foi testado está separado do que só deve funcionar:
+
+| Port | Situação |
+|---|---|
+| Vodka Continued | testado em jogo com VISE 1.0.1 |
+| LARP, CNF-Larp, LarpCity, LARPSLOP, ReVIctory, Vesper, VIctory, Vodka | o VISE informa que foi verificado neles; este mod ainda não |
+| LARP More Better, Clancy, Darner e outros que o instalador do VISE reconhece | deve funcionar; ainda não testado |
+| Coroq e Kelvaroq | o VISE entra de outro jeito (pacote `VISE-Kelvaroq`); não testado |
+| Linux (PengVIn, xmem) | não testado |
+
+Testou em outro port? Conte em Issues, com o `vise.log`. Antes de enviar, apague dele o que mostrar o seu nome de usuário.
+
+## Ajustes
+
+- Preços, distâncias, tempos, categorias e perfis: `CONFIG`, `CATEGORIAS` e `PERFIS`, no começo de `rydecar.luau`.
+- Posição dos cartões: `Tela.AJUSTE`, no começo de `rydeme_tela.luau`.
+- Lojas e bancos: `arte/lugares.py`, que gera `rydeme_lugares.luau` a partir do catálogo do vise-menu (dados de shyncf-source/gta6-runtime-hashes).
+- Categoria de cada modelo: listas em `arte/carros.py`, que gera `rydeme_carros.luau`.
+- Comentários das avaliações: `COMENTARIOS`, em `rydecar.luau`.
+- Textos e ícones: edite `rydeme_idioma.luau`, `arte/frases.txt` ou `arte/icones.mjs` e, dentro de `arte`, rode
+  `npm install lucide-react sharp`, `node icones.mjs _tmp` e `python gerar.py _tmp ../rydecar <dm-sans-latin.woff2>`.
+
+Licença: GPL 3.0 (`LICENSE`). Ícones Lucide, letras DM Sans e coordenadas de terceiros estão em `TERCEIROS.txt`.
+
+## Tela inicial, nível e preferências
+
+- **Ganhos** abre o resumo da sessão e as cinco últimas corridas.
+- **Nível**: Bronze, Prata (10 corridas, +5%), Ouro (30, +10%) e Diamante (75, +15%). O aumento vale no preço de toda corrida.
+- **Meta**: a cada 5 corridas concluídas entra um prêmio de $100 junto com o pagamento.
+- **Preferências**: distância (todas, curtas ou longas) e se aceita os assaltos do Babydriver.
+- Com o app aberto, os avisos aparecem no rodapé dele; com o celular em outra tela, esperam ele ser guardado.
+- Nenhuma parada em via com limite acima de 45 mph (`LIMITE_VIA`). Sem rua boa por perto, a oferta espera.
+
+## Preço dinâmico
+
+O preço parte da distância da viagem, da distância até o passageiro, da categoria do carro e do perfil. Por cima, somam:
+
+| Situação | Quanto sobe |
+|---|---|
+| Chuva | 25% |
+| Temporal | 50% |
+| Noite (22h às 5h) | 20% |
+| Horário de pico (7h às 9h e 17h às 19h) | 15% |
+| Ida ao aeroporto | 20% |
+
+A oferta mostra o total e o motivo, como `1.7x temporal, noite`. Assaltos não mudam com isso. Os valores ficam em `CONFIG`, nas linhas `EXTRA_`.
+
+## Estabelecimentos
+
+Cerca de duas em cada três corridas comuns (`CHANCE_LUGAR`) terminam em um lugar de verdade do mapa: restaurantes e bares, lojas, salões e tatuagem, academias, hotéis, lazer e aeroporto. O passageiro desce e anda até a entrada. A lista sai de `arte/lugares.py`.
+
+## Desempenho
+
+A lista de pessoas do mundo custa uns 40 ms por pedido. O mod pede uma por corrida comum e, na fuga, espera cada vez mais entre uma e outra, até 60 segundos. Quadros em que o mod passa de 12 ms aparecem no `vise.log` como `quadros pesados`.
+
+## Modo Babydriver
+
+- **Assalto a loja**: paga 8x, três estrelas. **Assalto a banco**: paga 15x, quatro estrelas, só a partir do nível Prata.
+- O ponto de encontro é em frente a uma loja ou um banco de verdade do mapa, até 1,5 km de você (`LUGAR_MAX`). Sem nenhum por perto, vem outro passageiro.
+- Carro de quatro portas leva dois assaltantes; de duas portas, um só. Se o segundo não conseguir entrar, a corrida segue com um.
+- São personagens de crime do próprio jogo, sorteados sem repetir os últimos (`MODELOS`, em `rydeme_fuga.luau`): 12 para loja e 6 para banco. Vão sempre de máscara e só entram no carro depois de mascarados (até 10 segundos). Se o jogo não criar o sorteado, vem o que sempre funcionou.
+- Atiram do carro com pistola. No banco também levam uma submetralhadora, que só aparece fora do carro: o jogo não deixa usá-la sentado.
+- Quem decide quando você despistou é o próprio jogo: as estrelas não voltam depois. O assalto a loja fica em 3 e o de banco em 4, mesmo se um policial cair (`estrelas`, em `PERFIS`).
+- Viaturas com dois policiais cada ficam paradas perto do local, metade atrás e metade adiante no caminho: duas na loja e quatro no banco (`viaturas`, em `PERFIS`). Elas perseguem assim que a fuga começa. Enquanto houver estrelas, a que ficar para trás dá lugar a um reforço adiante, até 3 na loja e 5 no banco (`reforcos`) (`rydeme_viatura.luau`). Se o jogo cair enquanto elas são criadas, o mod as desliga na próxima vez; para tentar de novo, troque `VERSAO` nesse arquivo.
+- Nenhuma viatura é criada a menos de 120 m de você (`LONGE_DE_VOCE`, em `rydeme_viatura.luau`).
+- Os assaltantes têm vida infinita do momento em que aparecem até a corrida acabar. O motorista e os outros passageiros têm a vida normal.
+- Se mesmo assim o jogo der o passageiro como morto: quem morre no caminho encerra a corrida, sem pagamento nem avaliação. Se morrer logo depois de descer, a corrida é paga, mas ele não avalia e a sua média não muda.
+- A pontaria do assaltante é `PONTARIA`, em `rydeme_fuga.luau` (85 de 100).
+- Policial a menos de 45 m do carro durante a fuga leva tiro dos assaltantes (`PERTO`, `PONTARIA`). A frase de aviso sai uma vez por corrida, quando os tiros começam. Se o jogo ignorar a ordem de atirar, os disparos saem pelo próprio mod. Se um deles cair, a corrida segue com o outro.
+- Todo passageiro contorna o carro até a porta certa. Se ela estiver sem acesso, vai direto para o banco; ninguém tira você do volante para passar.
+- A polícia vem atrás logo depois do embarque e, depois dos cumprimentos, o rádio do carro liga na estação que já estava; se estiver desligado, sintoniza uma. Depois disso você pode trocar ou desligar.
+- Para testar: mude o texto de `TESTE_ASSALTO` em `CONFIG` e toda oferta vira assalto a loja até um embarcar.
+- Acima de 80 km/h na fuga o dinheiro da bolsa sobe (8x vira até 16x; 15x vira até 30x), com 45 segundos correndo. Cada batida tira 8%.
+- Primeiro despiste a polícia, depois leve a dupla ao esconderijo. Se você chegar lá ainda perseguido, o assaltante avisa por mensagem e ninguém desce. O esconderijo é um depósito, garagem, motel ou casa do mapa. Eles descem e correm para lá. Depois de 5 minutos a perseguição acaba sozinha.
+
+## Aceitar a oferta sem abrir o celular
+
+- Toque a buzina para aceitar, no botão que você já usa para ela no jogo. Se ela já estava tocando quando a oferta chegou, solte e toque de novo.
+- Para recusar, deixe a oferta expirar ou recuse no app. No teclado, F6 aceita e F5 recusa.
+- O rodapé do app mostra botões de Xbox, PlayStation ou teclado conforme o último aparelho usado.
