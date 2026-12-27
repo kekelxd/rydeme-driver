@@ -603,7 +603,7 @@ local function cartao_oferta(o, x, y, controle)
     if o.perfil.nome ~= nil then
         escrever("linha", o.perfil.nome, fim + 10, y + 53, MENTA)
     end
-    escrever("linha", if o.ate ~= nil and o.perfil.nome == nil then t("Até %s", o.ate.lugar) else o.perfil.dica, x + 48, y + 78, CLARO)
+    escrever("linha", if o.selo ~= nil then o.selo elseif o.ate ~= nil and o.perfil.nome == nil then t("Até %s", o.ate.lugar) else o.perfil.dica, x + 48, y + 78, CLARO)
     local w = escrever("titulo", string.format("%.1f", o.nota), x + 364, y + 51, BRANCO, "d")
     icone("star", x + 364 - w - 28, y + 53, 22, MENTA)
 
@@ -725,7 +725,7 @@ local function oferta_no_celular(o, controle, primeira)
         else t("Expira em %d s · $%d", o.resta, o.preco)
     local nome = if o.perfil.nome ~= nil then o.nome .. " (" .. t(o.perfil.nome) .. ")" else o.nome
     local onde = if o.lugar ~= nil then o.lugar else o.viagem
-    return notificar_no_celular(titulo, nome .. " · " .. t("Nota %.1f", o.nota) .. " · " .. onde .. " · " .. t("Buzine para aceitar"), math.min(PARTE_OFERTA, o.resta))
+    return notificar_no_celular(titulo, nome .. " · " .. (if o.fiel then t("Cliente fiel") elseif o.selo ~= nil then t(o.selo) else t("Nota %.1f", o.nota)) .. " · " .. onde .. " · " .. t("Buzine para aceitar"), math.min(PARTE_OFERTA, o.resta))
 end
 
 local function desenhar_cartoes(dt, d, controle)

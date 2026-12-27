@@ -21,6 +21,7 @@ local Fuga = require("rydeme_fuga")
 local Lugares = require("rydeme_lugares")
 local Perto = require("rydeme_perto")
 local Viatura = require("rydeme_viatura")
+local Memoria = require("rydeme_memoria")
 
 -- ============================================================================
 -- Ajustes: pode mudar e salvar com o jogo aberto
@@ -1116,9 +1117,18 @@ end
 
 -- A maioria tem nota alta; um em cada cinco e um passageiro dificil.
 local function novo_passageiro(perfil)
+    -- Quem ja andou com voce pode voltar. Assaltante nao: esse e sempre um estranho.
+    local conhecido = if perfil.assalto then nil else Memoria.sortear(ultimos_nomes)
+    if conhecido ~= nil then
+        table.insert(ultimos_nomes, conhecido.nome)
+        if #ultimos_nomes > 30 then
+            table.remove(ultimos_nomes, 1)
+        end
+        return { nome = conhecido.nome, nota = conhecido.nota, perfil = perfil, conhecido = conhecido }
+    end
     local nomes = {}
     for _, nome in ipairs(NOMES) do
-        if not evitar[nome] and not table.find(ultimos_nomes, nome) then
+        if not evitar[nome] and not table.find(ultimos_nomes, nome) and not Memoria.conhece(nome) then
             table.insert(nomes, nome)
         end
     end
@@ -1186,6 +1196,12 @@ corrida = MissionFlow.new("rydecar", {
             guardar_avaliacao(r)
             para_avaliar = r.nome
         end
+        local virou_fiel = false
+        if r.sem_avaliacao then
+            Memoria.esquecer(r.nome)
+        elseif not r.perfil.assalto then
+            virou_fiel = Memoria.lembrar(r, r.nota_dele)
+        end
         Tela.som()
         avisar(r.comentario, 7, {
             titulo = "Corrida concluída",
@@ -1199,6 +1215,11 @@ corrida = MissionFlow.new("rydecar", {
         if premio > 0 then
             avisar(Idioma.t("Prêmio por %d corridas", META.corridas), 6,
                 { titulo = "Meta batida", resumo = "Meta batida", icone = "target", direita = "$" .. premio })
+        end
+        if virou_fiel then
+            avisar("Paga 10% mais e chama sempre", 6,
+                { titulo = "Novo cliente fiel", resumo = "Novo cliente fiel", icone = "badge-check", direita = r.nome })
+            vise.log("rydecar: novo cliente fiel: " .. r.nome)
         end
         local nivel = nivel_atual()
         if nivel ~= nivel_antes then
@@ -1938,6 +1959,12 @@ local function falar(d, texto)
     return true
 end
 
+-- Quanto a ultima viagem com esta pessoa pesa nesta (1 = nada).
+local function lembra(d, o_que)
+    local c = d.passageiro.conhecido
+    return if c ~= nil then c[o_que] else 1
+end
+
 -- Reage ao jeito de dirigir conforme o perfil do passageiro.
 local function reagir(d, carro, dist, resta, dt)
     local p = d.passageiro.perfil
@@ -1956,7 +1983,9 @@ local function reagir(d, carro, dist, resta, dt)
     end
     d.lento_s = if v < 7 then d.lento_s + dt else 0
 
-    if not d.saudou then
+    if d.passageiro.conhecido ~= nil and not d.lembrou then
+        d.lembrou = falar(d, d.passageiro.conhecido.frase)
+    elseif not d.saudou then
         local frase = p.saudacao or (d.destino.passeio ~= nil and d.destino.passeio.frase or nil)
         d.saudou = falar(d, frase) or frase == nil
     elseif resta > 0 and resta < 20 and dist > 60 and not d.apertou then
@@ -2155,7 +2184,7 @@ corrida:state("viagem", {
         d.policia = false
         d.lataria = VehicleHelpers.get_health(d.carro).body
         d.lataria_inicial = math.max(d.lataria, 0.001)
-        d.prazo = tempo_esperado(d.viagem_m) * d.passageiro.perfil.prazo
+        d.prazo = tempo_esperado(d.viagem_m) * d.passageiro.perfil.prazo * lembra(d, "prazo")
         d.fala_s = 5 -- o aviso de embarque aparece primeiro
         d.acima_s = 0
         d.lento_s = 0
@@ -2174,7 +2203,7 @@ corrida:state("viagem", {
         local perda = (d.lataria - lataria) / d.lataria_inicial
         if perda > 0.01 then
             d.batidas += 1
-            d.nota -= limitar(perda * 10, 0.3, 1.5) * d.passageiro.perfil.batida
+            d.nota -= limitar(perda * 10, 0.3, 1.5) * d.passageiro.perfil.batida * lembra(d, "batida")
             if d.passageiro.perfil.assalto then
                 mexer_na_mochila(d, -d.preco_base * CONFIG.PERDA_BATIDA)
             end
@@ -2186,7 +2215,7 @@ corrida:state("viagem", {
         local perfil = d.passageiro.perfil
         if not d.policia and not perfil.assalto and nivel_procurado() > 0 then
             d.policia = true
-            d.nota -= 1
+            d.nota -= lembra(d, "policia")
             reclamar(d, "A polícia está atrás de você?!")
         end
 
@@ -2304,6 +2333,9 @@ corrida:state("desembarque", {
                 return
             end
             local gorjeta = if #pessoas > 0 then calcular_gorjeta(d.preco, d.nota, d.passageiro.nota, d.passageiro.perfil, d.atrasou) else 0
+            if gorjeta > 0 and d.passageiro.conhecido ~= nil then
+                gorjeta += math.floor(d.preco * d.passageiro.conhecido.gorjeta + 0.5)
+            end
             ctx:complete({
                 nome = d.passageiro.nome,
                 sem_avaliacao = #pessoas == 0,
@@ -2315,6 +2347,7 @@ corrida:state("desembarque", {
                 excessos = d.excessos,
                 atrasou = d.atrasou,
                 perfil = d.passageiro.perfil,
+                nota_dele = d.passageiro.nota,
                 modelo = d.modelo,
             })
             return
@@ -2396,17 +2429,22 @@ local function criar_oferta(carro)
     if not perfil.assalto then -- quem foge da policia nao discute a chuva
         vezes, tarifa = tarifa_agora(destino.aeroporto)
     end
+    local passageiro = novo_passageiro(perfil)
+    local preco = calcular_preco(viagem_m, busca_m, categoria, perfil) * vezes * (1 + nivel_atual().bonus)
+    if passageiro.conhecido ~= nil then
+        preco *= passageiro.conhecido.preco
+    end
     dados_corrida = {
         carro = carro,
         modelo = modelo_registrado,
         categoria = categoria,
-        passageiro = novo_passageiro(perfil),
+        passageiro = passageiro,
         busca = busca,
         destino = destino,
         busca_m = busca_m,
         tarifa = tarifa,
         viagem_m = viagem_m,
-        preco = math.floor(calcular_preco(viagem_m, busca_m, categoria, perfil) * vezes * (1 + nivel_atual().bonus) + 0.5),
+        preco = math.floor(preco + 0.5),
         proxima_s = 0,
         parado_s = 0,
     }
@@ -2420,6 +2458,9 @@ local function criar_oferta(carro)
         vise.log("rydecar: esconderijo: " .. tostring(destino.lugar))
     else
         vise.log(string.format("rydecar: destino: %s, $%d, tarifa %s", destino.lugar or "rua", dados_corrida.preco, tarifa or "normal"))
+    end
+    if passageiro.conhecido ~= nil then
+        vise.log(string.format("rydecar: conhecido: %s, lembra de %s, fiel %s", passageiro.nome, passageiro.conhecido.fato, tostring(passageiro.conhecido.fiel)))
     end
     corrida:start("oferta", dados_corrida)
 end
@@ -2510,6 +2551,7 @@ local function avaliar(estrelas)
     return function()
         if estrelas <= 2 then
             evitar[para_avaliar] = true
+            Memoria.esquecer(para_avaliar)
         end
         vise.log(string.format("rydecar: voce deu %d para %s", estrelas, para_avaliar))
         para_avaliar = nil
@@ -2537,13 +2579,18 @@ local function linhas_oferta(d)
             titulo = "Aceitar corrida",
             esquerda = "Expira em",
             direita = string.format("%d s", math.ceil(d.resta)),
-            acao = aceitar_oferta,
+            acao = function()
+                -- A oferta pode abrir bem na hora de um toque em outra tela: esse nao conta.
+                if d.resta <= CONFIG.DURACAO_OFERTA - 0.6 then
+                    aceitar_oferta()
+                end
+            end,
         },
         { icone = "x", titulo = "Recusar corrida", esquerda = "Aguardar a próxima", acao = recusar_oferta },
         {
             icone = d.passageiro.perfil.icone,
             titulo = nome_com_perfil(d.passageiro),
-            esquerda = if d.destino.cidade ~= nil then Idioma.t("Até %s", d.destino.cidade) elseif d.destino.passeio ~= nil and d.passageiro.perfil == PERFIS.comum then Idioma.t("Até %s", sem_bairro(d.destino.lugar)) else d.passageiro.perfil.dica,
+            esquerda = if d.destino.cidade ~= nil then Idioma.t("Até %s", d.destino.cidade) elseif d.passageiro.conhecido ~= nil then d.passageiro.conhecido.selo elseif d.destino.passeio ~= nil and d.passageiro.perfil == PERFIS.comum then Idioma.t("Até %s", sem_bairro(d.destino.lugar)) else d.passageiro.perfil.dica,
             direita = string.format("%.1f", d.passageiro.nota),
         },
         {
@@ -2652,7 +2699,17 @@ local function linhas_avaliacoes()
             { icone = "message-square", titulo = "Sem avaliações", esquerda = "Faça sua primeira corrida" }
         )
     end
-    for _, a in ipairs(avaliacoes) do
+    table.insert(linhas, {
+        icone = "badge-check",
+        titulo = "Clientes fiéis",
+        esquerda = "Quem já andou com você",
+        direita = tostring(Memoria.quantos_fieis()),
+        acao = ir_para("fieis"),
+    })
+    for i, a in ipairs(avaliacoes) do
+        if i > 3 then
+            break -- cabem cinco cartoes
+        end
         table.insert(linhas, {
             icone = "message-square",
             titulo = string.format("%s  %.1f", a.nome, a.nota),
@@ -2745,6 +2802,29 @@ local function linhas_ganhos()
             esquerda = if u.nota > 0 then Idioma.t("Nota %.1f", u.nota) else "Sem avaliação",
             direita = "$" .. u.valor,
         })
+    end
+    return linhas
+end
+
+-- Quem ja andou com voce: os fieis e quem esta perto de virar.
+local function linhas_fieis()
+    local linhas = { linha_voltar(), compacto = true }
+    linhas[1].esquerda = "Voltar para avaliações"
+    linhas[1].acao = ir_para("avaliacoes")
+    for i, p in ipairs(Memoria.lista()) do
+        if i > 6 then
+            break
+        end
+        table.insert(linhas, {
+            icone = if p.fiel then "badge-check" else "user",
+            titulo = p.nome,
+            esquerda = if p.fiel then "Cliente fiel" else "Já andou com você",
+            direita = contar_corridas(p.corridas),
+            barra = p.parte,
+        })
+    end
+    if #linhas == 1 then
+        table.insert(linhas, { icone = "user", titulo = "Ninguém ainda", esquerda = "3 viagens boas criam um fiel" })
     end
     return linhas
 end
@@ -2917,6 +2997,8 @@ local function linhas_do_app()
         return linhas_carro()
     elseif nome == "avaliacoes" then
         return linhas_avaliacoes()
+    elseif nome == "fieis" then
+        return linhas_fieis()
     elseif nome == "ganhos" then
         return linhas_ganhos()
     elseif nome == "nivel" then
@@ -2949,6 +3031,8 @@ local function cartao_da_oferta()
         nome = d.passageiro.nome,
         nota = d.passageiro.nota,
         perfil = d.passageiro.perfil,
+        selo = if d.passageiro.conhecido ~= nil then d.passageiro.conhecido.selo else nil,
+        fiel = d.passageiro.conhecido ~= nil and d.passageiro.conhecido.fiel,
         categoria = d.categoria.nome,
         preco = d.preco,
         busca = distancia_texto(d.busca_m),

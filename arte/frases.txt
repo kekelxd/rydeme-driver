@@ -49,6 +49,8 @@ Esconderijo
 Na bolsa
 Assalto a loja
 Assalto a banco
+Clientes fiéis
+Ninguém ainda
 [linha]
 Despiste a polícia
 Econômico
@@ -60,6 +62,14 @@ VIP
 Viagem normal
 Com pressa, dá boa gorjeta
 Quer uma viagem suave
+Viagem longa
+Outra cidade, paga 4x
+Já andou com você
+Cliente fiel
+Cliente fiel, paga 10% mais
+Quem já andou com você
+Voltar para avaliações
+3 viagens boas criam um fiel
 Exige conforto, paga bem
 Categoria Econômico
 Categoria Conforto
